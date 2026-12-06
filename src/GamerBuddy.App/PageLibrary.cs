@@ -27,6 +27,9 @@ public sealed partial class MainWindow
         var search = new TextBox { Text = _query, MinWidth = 320, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Search your games" };
         search.Name("Search games");
         _search = search;
+        var hint = new TextBlock { Text = "Search your games  ( / )", IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Visibility = _query.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
+        hint.Res(TextBlock.ForegroundProperty, "Soft");
+        var searchBox = new Grid { MinWidth = 320, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, Children = { search, hint } };
         var host = new ContentControl { Focusable = false };
         void Fill()
         {
@@ -36,7 +39,7 @@ public sealed partial class MainWindow
                 ? Ui.Grid12([.. found.Select(g => ((UIElement)GameCard(g, sessions), 3))])
                 : Ui.Card(Ui.Row(24, Ui.Mascot(MascotMood.Sleeping, 96), Ui.Col(8, Ui.H2(games.Count == 0 ? "Nothing here yet" : "No games match"), Ui.Soft(games.Count == 0 ? "Add a game with its .exe file, or import from Steam." : "Try another word or filter."))), 32);
         }
-        search.TextChanged += (_, _) => { _query = search.Text; Fill(); };
+        search.TextChanged += (_, _) => { _query = search.Text; hint.Visibility = _query.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); };
         Fill();
 
         var chips = new StackPanel { Orientation = Orientation.Horizontal };
@@ -49,7 +52,7 @@ public sealed partial class MainWindow
         var bar = new Grid();
         bar.ColumnDefinitions.Add(new ColumnDefinition());
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.Children.Add(search);
+        bar.Children.Add(searchBox);
         Grid.SetColumn(chips, 1);
         bar.Children.Add(chips);
 
@@ -57,10 +60,22 @@ public sealed partial class MainWindow
         return Ui.Page(header, bar, host, games.Count > 0 ? steam : null);
     }
 
+    private static Grid ButtonPair(Button a, Button b)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition());
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        g.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(b, 2);
+        g.Children.Add(a);
+        g.Children.Add(b);
+        return g;
+    }
+
     private FrameworkElement GameCard(Game g, List<Session> sessions)
     {
         var mine = sessions.Where(s => s.GameId == g.Id).ToList();
-        var cover = Ui.Cover(g, 150);
+        var cover = Ui.Cover(g, 150, false);
         cover.CornerRadius = new CornerRadius(16, 16, 0, 0);
         var open = new Button { Content = cover, Padding = new Thickness(0) };
         open.Res(StyleProperty, "Row");
@@ -69,7 +84,7 @@ public sealed partial class MainWindow
         open.Click += (_, _) => Go(() => GamePage(g), "Library");
         var info = Ui.Col(12,
             Ui.Col(0, Ui.Label((g.Favorite ? "♥ " : "") + g.Name, 17, "Text", true), Ui.Faint($"{(g.Genre.Length > 0 ? g.Genre + " · " : "")}{(mine.Count == 0 ? "Not played yet" : Text.Short(PlayStats.From(mine).Total))}")),
-            Ui.Row(8, Ui.IconButton("Play", "Play", () => _app.Launch(g), true), Ui.Button("Open page", () => Go(() => GamePage(g), "Library"))));
+            ButtonPair(Ui.IconButton("Play", "Play", () => _app.Launch(g), true), Ui.Button("Open page", () => Go(() => GamePage(g), "Library"))));
         info.Margin = new Thickness(20, 16, 20, 20);
         var card = Ui.Card(Ui.Col(0, open, info), 0);
         card.ClipToBounds = true;

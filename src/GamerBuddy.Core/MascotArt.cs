@@ -90,7 +90,7 @@ public static class MascotArt
             case MascotMood.Worried:
                 Add(Dot(48), Ink, Ink, 3); Add(Dot(72), Ink, Ink, 3);
                 Add(Ell(49.5, 50.5, 1.4, 1.4), "#FFFFFF"); Add(Ell(73.5, 50.5, 1.4, 1.4), "#FFFFFF");
-                Add("M41 43 L54 46 M79 43 L66 46", null, Ink, 3);
+                Add("M41 47 L54 43 M79 47 L66 43", null, Ink, 3);
                 Add("M54 67 q6 -5 12 0", null, Ink, 2.5);
                 Add("M94 30 q6 9 0 13 q-6 -4 0 -13 z", "#7FD8FF", Ink, 1.5);
                 break;

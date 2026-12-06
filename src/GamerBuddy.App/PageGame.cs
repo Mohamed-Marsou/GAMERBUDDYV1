@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetItemStatus(fav, game.Favorite ? "on" : "off");
         var info = string.Join(" · ", new[] { game.Genre, game.Developer, game.Released }.Where(x => x.Length > 0));
         var banner = new Grid { MinHeight = 232 };
-        var cover = Ui.Cover(game, 232);
+        var cover = Ui.Cover(game, 232, false);
         cover.CornerRadius = new CornerRadius(16);
         banner.Children.Add(cover);
         banner.Children.Add(new Border { CornerRadius = new CornerRadius(16), Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(190, 0, 0, 0), 90) });
@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         bannerGrid.Children.Add(bannerButtons);
         banner.Children.Add(bannerGrid);
 
-        var manage = Ui.Row(8, Ui.Button("Edit game", () => EditGame(game)), Ui.Button("Add a past session", () => AddPastSession(game)), Ui.Button("Remove from library", () => RemoveGame(game)));
+        var manage = Ui.Row(8, Ui.Button("Game settings", () => Go(() => Ui.Page(Ui.IconButton("Back", "Back to " + game.Name, () => Go(() => GamePage(game), "Library")).Align(), Ui.Title("Settings for " + game.Name), GameOptions(game)), "Library")), Ui.Button("Edit game", () => EditGame(game)), Ui.Button("Add a past session", () => AddPastSession(game)), Ui.Button("Remove from library", () => RemoveGame(game)));
 
         // ----- totals
         var peakGpu = stats.MaxGpu;

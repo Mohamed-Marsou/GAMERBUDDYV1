@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using GamerBuddy.Core;
 
@@ -38,6 +39,7 @@ public sealed partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         this.Res(BackgroundProperty, "Bg");
+        _root.Res(Panel.BackgroundProperty, "Bg");
         Content = _root;
         PreviewKeyDown += OnKey;
         StateChanged += (_, _) => _app.Engine.Watching = _pageName == "Health" && WindowState != WindowState.Minimized;
@@ -65,6 +67,32 @@ public sealed partial class MainWindow : Window
         }
         e.Cancel = true;
         _app.Quit();
+    }
+
+    /// <summary>A picture of one page, for checking the look. Used by the --shots switch.</summary>
+    public BitmapSource Snapshot(string name)
+    {
+        Build();
+        switch (name)
+        {
+            case "Profile": Go(ProfilePage, ""); break;
+            case "Game": { var g = _app.Store.Games()[0]; Go(() => GamePage(g), "Library"); break; }
+            case "Report": { var s = _app.Store.Sessions()[0]; Go(() => Report(s), "Library"); break; }
+            default: GoNamed(name); break;
+        }
+        _live = null; _second = null;
+        Height = 4000;
+        UpdateLayout();
+        if (_scroll.Content is FrameworkElement body)
+        {
+            body.Measure(new Size(Math.Max(400, ActualWidth - 248 - 80), double.PositiveInfinity));
+            Height = Math.Clamp(body.DesiredSize.Height + 110, 700, 4000);
+        }
+        UpdateLayout();
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(_root);
+        bmp.Freeze();
+        return bmp;
     }
 
     private void OnPreviewMoved() => _editorRedraw?.Invoke();

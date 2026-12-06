@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         play.MinHeight = 48;
         Ui.Pulse(play);
         var heroCard = new Border { CornerRadius = new CornerRadius(16), MinHeight = 256, ClipToBounds = true, Child = new Grid() };
-        var cover = Ui.Cover(hero, 256);
+        var cover = Ui.Cover(hero, 256, false);
         cover.CornerRadius = new CornerRadius(16);
         var scrim = new Border { Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(200, 0, 0, 0), 90), CornerRadius = new CornerRadius(16) };
         var text = new TextBlock { Text = hero.Name, FontSize = 40, FontFamily = Ui.Display, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };

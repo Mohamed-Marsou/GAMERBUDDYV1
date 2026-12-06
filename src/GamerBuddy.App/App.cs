@@ -14,7 +14,9 @@ namespace GamerBuddy.App;
 
 public sealed partial class App : Application
 {
-    public static string DataFolder { get; private set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GamerBuddy");
+    public static string DataFolder { get; private set; } = Environment.GetEnvironmentVariable("GAMERBUDDY_DATA") is { Length: > 0 } custom
+        ? custom
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GamerBuddy");
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
     /// <summary>The address of the small file that says which version is newest. Empty until the download site exists.</summary>
     public const string UpdateFeed = "";
@@ -48,6 +50,7 @@ public sealed partial class App : Application
     public static int Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "--export-mascot") return MascotIcons.Export(args[1]);
+        if (args.Length == 2 && args[0] == "--shots") return RunShots(args[1]);
         if (args.Contains("--install-autostart")) { SetAutostart(true); return 0; }
         if (args.Contains("--uninstall-autostart")) { SetAutostart(false); return 0; }
 

@@ -326,7 +326,7 @@ public static class Ui
     ];
 
     /// <summary>The game cover, or a coloured tile with the game's name.</summary>
-    public static Border Cover(Game game, double height)
+    public static Border Cover(Game game, double height, bool showName = true)
     {
         var box = new Border { Height = height, CornerRadius = new CornerRadius(12), ClipToBounds = true };
         if (game.Cover.Length > 0 && File.Exists(game.Cover))
@@ -349,7 +349,8 @@ public static class Ui
         box.Background = new LinearGradientBrush(Theme.Color(pair[0]), Theme.Color(pair[1]), 60);
         var sun = new Ellipse { Width = height * 0.4, Height = height * 0.4, Fill = Theme.Brush("#CCFFFFFF"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, height * 0.12, height * 0.14, 0) };
         var name = new TextBlock { Text = game.Name.ToUpperInvariant(), Foreground = Brushes.White, FontFamily = Display, FontSize = Math.Clamp(height / 8, 13, 22), FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 14) };
-        box.Child = new Grid { Children = { sun, name } };
+        box.Child = new Grid { Children = { sun } };
+        if (showName && height >= 120) ((Grid)box.Child).Children.Add(name);
         return box;
     }
 

@@ -196,6 +196,10 @@ public sealed class Store : IDisposable, ICache
     public List<Finding> Findings(bool openOnly = false) => Query("SELECT id,at,kind,title,detail,process,state FROM finding" + (openOnly ? " WHERE state=0" : "") + " ORDER BY at DESC LIMIT 100",
         r => new Finding(r.GetInt64(0), Time(r.GetString(1)), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt64(6) == 0));
 
+    /// <summary>Adds one open heat alert. Only used to fill a sample database for screenshots.</summary>
+    public void AddAlertForShots(long gameId, DateTime now) =>
+        Save(new Alert { GameId = gameId, Part = Part.Gpu, Level = Level.Warning, Limit = 83, Peak = 86, StartUtc = now.AddDays(-1), Seconds = 120, State = AlertState.Open, Seen = true });
+
     public void CloseFinding(long id) => Run("UPDATE finding SET state=1 WHERE id=$p0", id);
 
     /// <summary>Writes a consistent copy of the whole database to a file.</summary>

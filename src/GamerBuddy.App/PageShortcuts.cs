@@ -37,10 +37,25 @@ public sealed partial class MainWindow
         };
         var tour = Ui.Card(Ui.Col(16,
             Ui.Row(16, Ui.Mascot(MascotMood.Watching, 72), Ui.Col(0, Ui.H2("Quick tour"), Ui.Soft("About two minutes"))),
-            Ui.Col(16, steps.Select((st, i) => (UIElement)Ui.Row(14, Ui.Ring(1, "Cyan", 36, Ui.Label((i + 1).ToString(), 15, "Text", true), 3), Ui.Col(0, Ui.Label(st.Title, 15, "Text", false, true), Ui.Soft(st.Text)).Align(HorizontalAlignment.Left))).ToArray()),
+            Ui.Col(16, steps.Select((st, i) => (UIElement)TourStep(i + 1, st.Title, st.Text)).ToArray()),
             Ui.Button("Replay the tour", () => ShowTour(), true)));
         var tip = Ui.Card(Ui.Col(8, Ui.Label("Good to know", 16, "Text", true), Ui.Soft("If a shortcut clashes with a game, switch it off here or change its keys. Muted alerts come back at the next session.")));
         return Ui.Page(header, Ui.Grid12((left, 8), (Ui.Col(24, tour, tip), 4)));
+    }
+
+    private static UIElement TourStep(int n, string title, string text)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition());
+        var ring = Ui.Ring(1, "Cyan", 36, Ui.Label(n.ToString(), 15, "Text", true), 3);
+        ring.VerticalAlignment = VerticalAlignment.Top;
+        var body = Ui.Col(0, Ui.Label(title, 15, "Text", false, true), Ui.Soft(text));
+        body.Margin = new Thickness(14, 0, 0, 0);
+        Grid.SetColumn(body, 1);
+        g.Children.Add(ring);
+        g.Children.Add(body);
+        return g;
     }
 
     private UIElement ShortcutRow(ShortcutDef d)
