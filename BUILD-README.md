@@ -1,5 +1,11 @@
 # Gamer Buddy: build README (fastest path to a shareable v1)
 
+## Where things stand
+
+Done: new look (dark and light), girl and boy buddy by profile gender, timer, shortcuts and tour, health trends and before/after, slowdown detection, Steam import, edit game, manual sessions, backup and restore, tray mode with an on/off switch, idle watching with an on/off switch, profile with photo, cover and extra details, FPS status messages.
+Not done yet: the installer (Phase 6) and a long test with real games. Run `final/GamerBuddy/GamerBuddy.exe` to try the app.
+
+
 Goal: a working installer you can send to friends. Unit tests pass = good enough for now. Real-life testing happens through friends' reports.
 
 Design reference: the PNG screens in the `final design` folder (app screens in light and dark, buddy characters and brand, in-game overlay and pop-ups).
