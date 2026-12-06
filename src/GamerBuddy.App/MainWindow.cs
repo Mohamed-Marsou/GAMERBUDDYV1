@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
         {
             case "Profile": Go(ProfilePage, ""); break;
             case "Game": { var g = _app.Store.Games()[0]; Go(() => GamePage(g), "Library"); break; }
-            case "Rich": { var g = _app.Store.Games().First(x => x.Name == "Hearts of Iron IV"); EnrichAsync(g).GetAwaiter().GetResult(); Go(() => GamePage(g), "Library"); break; }
+            case "Rich": { var g = _app.Store.Games().First(x => x.Name == "Hearts of Iron IV"); Task.Run(() => EnrichAsync(g)).GetAwaiter().GetResult(); Go(() => GamePage(g), "Library"); break; }
             case "Report": { var s = _app.Store.Sessions()[0]; Go(() => Report(s), "Library"); break; }
             default: GoNamed(name); break;
         }

@@ -150,7 +150,7 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         {
             SteamAppId = id, Short = Clean(S(d, "short_description")), About = about,
             Developer = string.Join(", ", devs), Publisher = string.Join(", ", pubs), Released = date, Website = S(d, "website"), Rating = score,
-            Genres = genres, Features = Names("categories", "description", 8).Where(f => f is "Single-player" or "Multi-player" or "Co-op" or "Online Co-op" or "PvP" or "Steam Achievements" or "Full controller support" or "Partial Controller Support" or "Steam Cloud" or "Cross-Platform Multiplayer" or "Remote Play Together").Take(5).ToList(),
+            Genres = genres, Features = Names("categories", "description", 8).Where(f => f is "Single-player" or "Multi-player" or "Co-op" or "Online Co-op" or "PvP" or "Steam Achievements" or "Full controller support" or "Partial Controller Support" or "Steam Cloud" or "Cross-Platform Multiplayer" or "Remote Play Together").Take(3).ToList(),
             MinRequirements = Req("minimum"), RecRequirements = Req("recommended"), ScreenUrls = shots,
             HeroUrl = GameDetails.SteamImage(id, "library_hero.jpg"), PosterUrl = GameDetails.SteamImage(id, "library_600x900.jpg"), LogoUrl = GameDetails.SteamImage(id, "logo.png"),
         };

@@ -6,7 +6,8 @@ It lives in the tray, notices when one of your games starts, and keeps time, FPS
 
 ## What it does
 
-- **Library** with Steam import, covers, hours played, favourites, edit game and manual past sessions
+- **Library** that finds your games in Steam, Epic, GOG, Ubisoft Connect, the EA app, Xbox and the usual game folders on every drive, and brings your Steam and GOG hours played (Epic, Ubisoft and EA keep no hours on the PC)
+- **Game page** with a banner, box art, logo, facts, pictures and a "can your PC run it" check from Steam's store pages, kept on your PC. Games Steam does not know get a generic cover and banner you can replace with your own pictures. Adding a game by hand asks if it is new to you or how many hours you already played.
 - **Stats on screen** while you play: FPS, 1% low, temperatures, load, memory
 - **Heat alerts** that stay until you solve or ignore them, plus water, walk and eye reminders
 - **Session timer** per game, with a pop-up when time is up
