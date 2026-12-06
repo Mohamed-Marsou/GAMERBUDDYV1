@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+artifacts/
+design-source/html/
+*.db*
+gamer-buddy-source-code/
+*.user
+.vs/
