@@ -123,6 +123,9 @@ public sealed class Game
     public bool Favorite { get; set; }
     /// <summary>For games started by a launcher: the real game process name, without .exe. Empty means match by file path.</summary>
     public string ProcessName { get; set; } = "";
+    /// <summary>A banner the player picked. Empty means the game's own picture, or a generic one.</summary>
+    public string Banner { get; set; } = "";
+    public GameDetails? Details { get; set; }
 }
 
 public sealed record GameEvent(long Id, DateTime AtUtc, string Title, string Kind, long? GameId);

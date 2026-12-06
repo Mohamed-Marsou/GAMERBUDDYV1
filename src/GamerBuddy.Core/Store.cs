@@ -59,9 +59,17 @@ public sealed class Store : IDisposable, ICache
                 PRAGMA user_version=2;
                 """);
         }
+        if (version < 3)
+        {
+            Run("""
+                ALTER TABLE game ADD COLUMN banner TEXT;
+                ALTER TABLE game ADD COLUMN meta TEXT;
+                PRAGMA user_version=3;
+                """);
+        }
     }
 
-    public static int SchemaVersion => 2;
+    public static int SchemaVersion => 3;
     public long UserVersion() => Query("PRAGMA user_version", r => r.GetInt64(0)).First();
 
     private SqliteCommand Command(string sql, object?[] args)
@@ -107,16 +115,23 @@ public sealed class Store : IDisposable, ICache
     public void SaveSettings(Settings s) =>
         Run("INSERT INTO setting(key,value) VALUES('settings',$p0) ON CONFLICT(key) DO UPDATE SET value=$p0", JsonSerializer.Serialize(s));
 
-    public List<Game> Games() => Query("SELECT id,name,exe,cover,genre,developer,released,description,source,favorite,proc FROM game ORDER BY favorite DESC, name COLLATE NOCASE",
-        r => new Game { Id = r.GetInt64(0), Name = r.GetString(1), ExePath = r.GetString(2), Cover = Str(r, 3), Genre = Str(r, 4), Developer = Str(r, 5), Released = Str(r, 6), Description = Str(r, 7), Source = Str(r, 8), Favorite = r.GetInt64(9) != 0, ProcessName = Str(r, 10) });
+    public List<Game> Games() => Query("SELECT id,name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta FROM game ORDER BY favorite DESC, name COLLATE NOCASE",
+        r => new Game { Id = r.GetInt64(0), Name = r.GetString(1), ExePath = r.GetString(2), Cover = Str(r, 3), Genre = Str(r, 4), Developer = Str(r, 5), Released = Str(r, 6), Description = Str(r, 7), Source = Str(r, 8), Favorite = r.GetInt64(9) != 0, ProcessName = Str(r, 10), Banner = Str(r, 11), Details = Meta(Str(r, 12)) });
+
+    private static GameDetails? Meta(string json)
+    {
+        if (json.Length == 0) return null;
+        try { return JsonSerializer.Deserialize<GameDetails>(json); }
+        catch (JsonException) { return null; }
+    }
 
     public Game? FindByExe(string exe) => Games().FirstOrDefault(g => string.Equals(g.ExePath, exe, StringComparison.OrdinalIgnoreCase));
 
     public void Save(Game g)
     {
-        object?[] v = [g.Name, g.ExePath, g.Cover, g.Genre, g.Developer, g.Released, g.Description, g.Source, g.Favorite ? 1 : 0, g.ProcessName];
-        if (g.Id == 0) g.Id = Insert("INSERT INTO game(name,exe,cover,genre,developer,released,description,source,favorite,proc) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9)", v);
-        else Run("UPDATE game SET name=$p0,exe=$p1,cover=$p2,genre=$p3,developer=$p4,released=$p5,description=$p6,source=$p7,favorite=$p8,proc=$p9 WHERE id=$p10", [.. v, g.Id]);
+        object?[] v = [g.Name, g.ExePath, g.Cover, g.Genre, g.Developer, g.Released, g.Description, g.Source, g.Favorite ? 1 : 0, g.ProcessName, g.Banner, g.Details == null ? null : JsonSerializer.Serialize(g.Details)];
+        if (g.Id == 0) g.Id = Insert("INSERT INTO game(name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11)", v);
+        else Run("UPDATE game SET name=$p0,exe=$p1,cover=$p2,genre=$p3,developer=$p4,released=$p5,description=$p6,source=$p7,favorite=$p8,proc=$p9,banner=$p10,meta=$p11 WHERE id=$p12", [.. v, g.Id]);
     }
 
     public void DeleteGame(long id) => Run("DELETE FROM game WHERE id=$p0", id);

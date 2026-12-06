@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(Ui.Col(4, Ui.Title($"{greeting}, {profile.DisplayName}"), status));
-        var actions = Ui.Row(12, Ui.Button("Import games", ImportSteam), Ui.IconButton("Plus", "Add game", AddGame, true));
+        var actions = Ui.Row(12, Ui.Button("Find my games", ImportGames), Ui.IconButton("Plus", "Add game", AddGame, true));
         Grid.SetColumn(actions, 1);
         actions.VerticalAlignment = VerticalAlignment.Top;
         header.Children.Add(actions);
@@ -37,10 +37,10 @@ public sealed partial class MainWindow
         if (games.Count == 0)
         {
             rows.Add(Ui.Card(Ui.Row(32, Ui.Mascot(MascotMood.Sleeping, 140),
-                Ui.Col(16, Ui.H2("Add your first game"), Ui.Soft("Import what Steam already has, or pick a game's .exe file. Tracking starts the moment the game runs."),
-                    Ui.Row(12, Ui.IconButton("Download", "Import from Steam", ImportSteam, true), Ui.Button("Pick a game file", AddGame)))), 40));
+                Ui.Col(16, Ui.H2("Add your first game"), Ui.Soft("Let me find the games already on this PC (Steam, Epic, GOG, Ubisoft, EA, Xbox), or pick a game's .exe file. Tracking starts the moment a game runs."),
+                    Ui.Row(12, Ui.IconButton("Download", "Find my games", ImportGames, true), Ui.Button("Pick a game file", AddGame)))), 40));
             rows.Add(Ui.Grid12(
-                (HowCard("1", "Add your games", "Import from Steam or pick a file."), 4),
+                (HowCard("1", "Add your games", "I find them in your launchers, or pick a file."), 4),
                 (HowCard("2", "Just play", "Stats show over the game. I watch from the tray."), 4),
                 (HowCard("3", "Check your health", "See if your PC runs hotter over time."), 4)));
             return Ui.Page([.. rows]);

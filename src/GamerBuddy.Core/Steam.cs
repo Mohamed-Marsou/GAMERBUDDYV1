@@ -22,6 +22,19 @@ public static partial class Steam
         return id == null || name == null || dir == null ? null : new(id, name, dir);
     }
 
+    /// <summary>Minutes played per app id, from Steam's localconfig.vdf.</summary>
+    public static Dictionary<string, double> Playtimes(string localConfig)
+    {
+        var result = new Dictionary<string, double>();
+        var root = Vdf.Parse(localConfig);
+        var apps = Vdf.Dig(root, "UserLocalConfigStore/Software/Valve/Steam/apps") ?? Vdf.Dig(root, "UserLocalConfigStore/Software/valve/Steam/Apps");
+        if (apps == null) return result;
+        foreach (var (id, node) in apps)
+            if (node is Dictionary<string, object> app && app.TryGetValue("Playtime", out var v) && v is string text && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var minutes) && minutes > 0)
+                result[id] = minutes;
+        return result;
+    }
+
     private static readonly Regex NotTheGame = new(@"(?i)(crash|redist|vcredist|dxsetup|dotnet|setup|unins|installer|launcher_helper|eac|battleye|webhelper|cef|ue4prereq|prereq|helper|updater|bootstrap)", RegexOptions.Compiled);
 
     /// <summary>The main exe of an install folder: the biggest one that is not a helper or installer.</summary>

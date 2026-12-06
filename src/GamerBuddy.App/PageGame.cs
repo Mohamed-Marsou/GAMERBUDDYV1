@@ -31,15 +31,12 @@ public sealed partial class MainWindow
 
     private FrameworkElement GamePage(Game game)
     {
-        var sessions = _app.Store.Sessions(game.Id);
-        var stats = PlayStats.From(sessions);
-        var last = sessions.FirstOrDefault();
-        var samples = last == null ? [] : _app.Store.Samples(last.Id);
-        var profile = _app.Settings.EditProfile(game.Id);
         var playing = _app.Engine.Current?.Id == game.Id;
         var limits = _app.Settings.Limits;
 
-        // ----- banner
+        // ----- banner, box art and facts (like a store page, but about your game and your PC)
+        _ = EnrichThenRefreshAsync(game);
+        var d = game.Details;
         var back = Ui.IconButton("Back", "Back to home", () => GoNamed("Home"));
         back.HorizontalAlignment = HorizontalAlignment.Left;
         var play = Ui.IconButton("Play", playing ? "Playing now" : "Play", () => _app.Launch(game), true);
@@ -48,25 +45,103 @@ public sealed partial class MainWindow
         var fav = Ui.Button(game.Favorite ? "♥ Favourite" : "♡ Favourite", () => { game.Favorite = !game.Favorite; _app.Store.Save(game); Refresh(); });
         fav.MinHeight = 48;
         System.Windows.Automation.AutomationProperties.SetItemStatus(fav, game.Favorite ? "on" : "off");
-        var info = string.Join(" · ", new[] { game.Genre, game.Developer, game.Released }.Where(x => x.Length > 0));
-        var banner = new Grid { MinHeight = 232 };
-        var cover = Ui.Cover(game, 232, false);
-        cover.CornerRadius = new CornerRadius(16);
-        banner.Children.Add(cover);
-        banner.Children.Add(new Border { CornerRadius = new CornerRadius(16), Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(190, 0, 0, 0), 90) });
-        var title = new TextBlock { Text = game.Name.ToUpperInvariant(), FontSize = 44, FontFamily = Ui.Display, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
-        var meta = new TextBlock { Text = info.Length > 0 ? info : "Added by you", FontSize = 14, Foreground = Brushes.White };
+
+        var banner = new Grid { MinHeight = 280, ClipToBounds = true };
+        var bannerBrush = PictureBrush(game.Banner.Length > 0 ? game.Banner : d?.Hero ?? "", 1800);
+        if (bannerBrush != null) banner.Children.Add(new Border { CornerRadius = new CornerRadius(16), Background = bannerBrush });
+        else { var generic = Ui.Cover(game, 280, false); generic.CornerRadius = new CornerRadius(16); banner.Children.Add(generic); }
+        banner.Children.Add(new Border { CornerRadius = new CornerRadius(16), Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(215, 0, 0, 0), 90) });
+        var bannerTools = Ui.Row(8, Ui.Button(game.Banner.Length > 0 || bannerBrush == null ? "Change banner" : "Upload my own banner", () => ChangeBanner(game)), game.Banner.Length > 0 ? Ui.Button("Use the original", () => { DeleteFile(game.Banner); game.Banner = ""; _app.Store.Save(game); Refresh(); }) : null);
+        bannerTools.HorizontalAlignment = HorizontalAlignment.Right;
+        bannerTools.VerticalAlignment = VerticalAlignment.Top;
+        bannerTools.Margin = new Thickness(0, 16, 16, 0);
+        banner.Children.Add(bannerTools);
+        FrameworkElement titleBlock;
+        if (d?.Logo is { Length: > 0 } logoPath && PictureBrush(logoPath, 700) is { } logoBrush)
+            titleBlock = new Border { Width = 360, Height = 120, Background = new ImageBrush(((ImageBrush)logoBrush).ImageSource) { Stretch = Stretch.Uniform, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Bottom }, HorizontalAlignment = HorizontalAlignment.Left }.Name(game.Name);
+        else titleBlock = new TextBlock { Text = game.Name.ToUpperInvariant(), FontSize = 44, FontFamily = Ui.Display, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
         var bannerGrid = new Grid { Margin = new Thickness(32, 0, 32, 28), VerticalAlignment = VerticalAlignment.Bottom };
         bannerGrid.ColumnDefinitions.Add(new ColumnDefinition());
         bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bannerGrid.Children.Add(Ui.Col(4, title, meta));
+        bannerGrid.Children.Add(titleBlock);
         var bannerButtons = Ui.Row(12, play, fav);
         bannerButtons.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(bannerButtons, 1);
         bannerGrid.Children.Add(bannerButtons);
         banner.Children.Add(bannerGrid);
 
+        // box art: the portrait picture when we have it, otherwise a square tile the player can fill with their own picture
+        var portrait = d?.Poster is { Length: > 0 } pp && PictureBrush(pp, 700) != null;
+        FrameworkElement art;
+        if (portrait) art = new Border { Width = 168, Height = 252, CornerRadius = new CornerRadius(12), Background = PictureBrush(d!.Poster, 700) };
+        else { var tile = Ui.Cover(game, 168, false); tile.Width = 168; art = tile; }
+        art.Name("Cover of " + game.Name);
+        var artButtons = Ui.Col(8, Ui.Button(game.Cover.Length > 0 || portrait ? "Change cover" : "Upload a cover", () => { var c = PickCover(); if (c.Length > 0) { game.Cover = c; if (d != null) d.Poster = ""; _app.Store.Save(game); Refresh(); } }));
+        var artColumn = Ui.Col(12, art, artButtons);
+        artColumn.Width = 168;
+        artColumn.VerticalAlignment = VerticalAlignment.Top;
+
+        var details = d;
+        var tagPanel = new WrapPanel();
+        foreach (var g in (details?.Genres.Count > 0 ? details!.Genres : game.Genre.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList()))
+            tagPanel.Children.Add(Ui.Pill(g, "Cyan").Margin(0, 0, 8, 8));
+        if (details?.Rating is { } critic) tagPanel.Children.Add(Ui.Pill($"Metacritic {critic}", critic >= 75 ? "Green" : critic >= 50 ? "Amber" : "Red").Margin(0, 0, 8, 8));
+        foreach (var f in details?.Features ?? []) tagPanel.Children.Add(Ui.Pill(f, "Violet").Margin(0, 0, 8, 8));
+
+        var aboutText = d?.About is { Length: > 0 } ab ? ab : d?.Short is { Length: > 0 } sh ? sh : game.Description;
+        var aboutHost = new ContentControl { Focusable = false };
+        var expanded = false;
+        void DrawAbout()
+        {
+            var text = aboutText.Length > 0 ? aboutText : _enriching.Contains(game.Id) ? "Getting details from the web…" : "No description yet. Details come from Steam when your game is found there. You can add your own cover and banner above.";
+            var shown = !expanded && text.Length > 420 ? text[..420].TrimEnd() + "…" : text;
+            var col = Ui.Col(8, Ui.Label(shown, 15, "Text"));
+            if (text.Length > 420) col.Children.Add(Ui.Button(expanded ? "Show less" : "Read more", () => { expanded = !expanded; DrawAbout(); }).Align());
+            if (aboutText.Length == 0 && !_enriching.Contains(game.Id)) col.Children.Add(Ui.Button("Search online again", () => { game.Details = new GameDetails { SteamAppId = d?.SteamAppId ?? "" }; _ = EnrichThenRefreshAsync(game, true); Refresh(); }).Align());
+            aboutHost.Content = col;
+        }
+        DrawAbout();
+
+        var facts = Ui.Col(0);
+        void Fact(string label, string value) { if (value.Length > 0) facts.Children.Add(Ui.Line(label, Ui.Label(value, 14, "Text", false, true).Align(HorizontalAlignment.Right))); }
+        Fact("Developer", d?.Developer is { Length: > 0 } dv ? dv : game.Developer);
+        Fact("Publisher", d?.Publisher ?? "");
+        Fact("Released", d?.Released is { Length: > 0 } rl ? rl : game.Released);
+        Fact("Found in", game.Source.Length > 0 ? game.Source : "Added by you");
+        Fact("Platform", "Windows");
+        Fact("Game file", Path.GetFileName(game.ExePath));
+        var factsCard = Ui.Card(Ui.Col(8, Ui.H2("At a glance"), facts));
+
+        // your PC against the game's needs
+        FrameworkElement? pcCard = null;
+        if (d != null && d.MinRequirements.Length > 0)
+        {
+            var needs = GameDetails.RamGb(d.MinRequirements);
+            var have = (int)Math.Round(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1073741824.0);
+            var col = Ui.Col(8, Ui.H2("Can your PC run it?"));
+            if (needs is { } n) col.Children.Add(Ui.Row(12, Ui.Pill(have >= n ? "Memory is enough" : "Memory is low", have >= n ? "Green" : "Red"), Ui.Soft($"Needs {n} GB, you have {have} GB")));
+            var min = d.MinRequirements.Length > 360 ? d.MinRequirements[..360].TrimEnd() + "…" : d.MinRequirements;
+            col.Children.Add(Ui.Faint(min));
+            pcCard = Ui.Card(col);
+        }
+
+        var shotsCard = ShotsCard(game);
+        var heroRow = new Grid();
+        heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(168) });
+        heroRow.ColumnDefinitions.Add(new ColumnDefinition());
+        var about = Ui.Col(16, tagPanel, Ui.Card(Ui.Col(8, Ui.H2("About this game"), aboutHost)));
+        about.Margin = new Thickness(32, 0, 0, 0);
+        Grid.SetColumn(about, 1);
+        heroRow.Children.Add(artColumn);
+        heroRow.Children.Add(about);
+
         var manage = Ui.Row(8, Ui.Button("Game settings", () => Go(() => Ui.Page(Ui.IconButton("Back", "Back to " + game.Name, () => Go(() => GamePage(game), "Library")).Align(), Ui.Title("Settings for " + game.Name), GameOptions(game)), "Library")), Ui.Button("Edit game", () => EditGame(game)), Ui.Button("Add a past session", () => AddPastSession(game)), Ui.Button("Remove from library", () => RemoveGame(game)));
+
+        var sessions = _app.Store.Sessions(game.Id);
+        var stats = PlayStats.From(sessions);
+        var last = sessions.FirstOrDefault();
+        var samples = last == null ? [] : _app.Store.Samples(last.Id);
+        var profile = _app.Settings.EditProfile(game.Id);
 
         // ----- totals
         var peakGpu = stats.MaxGpu;
@@ -177,9 +252,71 @@ public sealed partial class MainWindow
         foreach (var s in sessions.Take(12)) table.Children.Add(SessionRow(s, gpuWarn));
         if (sessions.Count == 0) table.Children.Add(Ui.Row(16, Ui.Mascot(MascotMood.Sleeping, 72), Ui.Soft("Your graphs and sessions appear after the first time you play.")).Margin(0, 16, 0, 0));
         var sessionsCard = Ui.Card(Ui.Col(16, Ui.H2("Latest sessions"), table));
-        var about = game.Description.Length > 0 ? Ui.Card(Ui.Col(8, Ui.H2("About"), Ui.Soft(game.Description), Ui.Faint(game.ExePath + (game.Source.Length > 0 ? " · details from " + game.Source : "")))) : null;
+        
+        return Ui.Page(back, banner, heroRow, Ui.Grid12((shotsCard, 8), (Ui.Col(24, factsCard, pcCard), 4)), manage, totals, Ui.Grid12((graphCard, 8), (timerCard, 4)), Ui.Grid12((zoneCard, 4), (dayCard, 4), (smoothCard, 4)), sessionsCard);
+    }
 
-        return Ui.Page(back, banner, manage, totals, Ui.Grid12((graphCard, 8), (timerCard, 4)), Ui.Grid12((zoneCard, 4), (dayCard, 4), (smoothCard, 4)), sessionsCard, about);
+    private static ImageBrush? PictureBrush(string path, int width)
+    {
+        if (path.Length == 0 || !File.Exists(path)) return null;
+        try
+        {
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = width;
+            image.UriSource = new Uri(path);
+            image.EndInit();
+            image.Freeze();
+            return new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        }
+        catch (Exception e) when (e is NotSupportedException or IOException or ArgumentException) { App.Log(e); return null; }
+    }
+
+    /// <summary>Looks the game up online if it has no details yet, then redraws the page when it is still open.</summary>
+    private async Task EnrichThenRefreshAsync(Game game, bool force = false)
+    {
+        if (!force && game.Details?.HasAnything == true) return;
+        var before = _page;
+        await EnrichAsync(game, force);
+        if (ReferenceEquals(before, _page) && _pageName == "Library" && game.Details?.HasAnything == true) Refresh();
+    }
+
+    private void ChangeBanner(Game game)
+    {
+        var picked = PickPicture("Pick a banner picture (wide pictures work best)", _app.Store.CoverFolder);
+        if (picked.Length == 0) return;
+        if (game.Banner.Length > 0) DeleteFile(game.Banner);
+        game.Banner = picked;
+        _app.Store.Save(game);
+        Refresh();
+    }
+
+    private FrameworkElement? ShotsCard(Game game)
+    {
+        var shots = game.Details?.Shots.Where(File.Exists).ToList() ?? [];
+        if (shots.Count == 0) return Ui.Card(Ui.Col(8, Ui.H2("Pictures"), Ui.Soft("No screenshots yet. When your game is found online, its pictures appear here and stay on this PC.")));
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+        for (var i = 0; i < Math.Min(6, shots.Count); i++)
+        {
+            var index = i;
+            var thumb = new Border { Height = 118, CornerRadius = new CornerRadius(10), Background = PictureBrush(shots[i], 520) };
+            var b = new Button { Content = thumb, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 8) };
+            b.Res(StyleProperty, "Row");
+            b.Padding = new Thickness(0);
+            b.Name($"Open picture {i + 1} of {game.Name}");
+            b.Click += (_, _) => ShowShot(shots, index);
+            grid.Children.Add(b);
+        }
+        return Ui.Card(Ui.Col(12, Ui.H2("Pictures"), grid));
+    }
+
+    private void ShowShot(List<string> shots, int index)
+    {
+        index = (index + shots.Count) % shots.Count;
+        var picture = new Border { Height = 440, CornerRadius = new CornerRadius(12), Background = PictureBrush(shots[index], 1400) };
+        Modal(Ui.Col(16, picture,
+            Ui.Row(8, Ui.Button("Back", () => ShowShot(shots, index - 1)), Ui.Button("Next", () => ShowShot(shots, index + 1)), Ui.Button("Close", CloseModal, true), Ui.Faint($"{index + 1} of {shots.Count}"))), 980);
     }
 
     private static readonly string[] Days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

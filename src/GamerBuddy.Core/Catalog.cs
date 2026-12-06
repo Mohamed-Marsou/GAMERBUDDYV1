@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace GamerBuddy.Core;
 
-public sealed record GameInfo(string Name, string Genre, string Developer, string Released, string Description, string CoverUrl, string Source);
+public sealed record GameInfo(string Name, string Genre, string Developer, string Released, string Description, string CoverUrl, string Source, GameDetails? Details = null);
 
 /// <summary>Keeps what was fetched, so it is never fetched twice.</summary>
 public interface ICache
@@ -105,7 +105,7 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
     }
 
     private static string S(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
-    private static string Clean(string html) => WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", " ")).Trim();
+    private static string Clean(string html) => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", " ")), @"[ 	]{2,}", " ").Replace(" .", ".").Replace(" ,", ",").Trim();
 
     private async Task<GameInfo?> Steam(string name, CancellationToken ct)
     {
@@ -114,13 +114,60 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         var hit = search.RootElement.GetProperty("items").EnumerateArray().FirstOrDefault(i => Matches(name, S(i, "name")));
         if (hit.ValueKind != JsonValueKind.Object) return null;
         var id = hit.GetProperty("id").GetInt64();
+        return await SteamById(id.ToString(), Clean(S(hit, "name")), ct);
+    }
+
+    /// <summary>Everything Steam's store says about one app. Used for Steam imports, where the id is already known.</summary>
+    public async Task<GameInfo?> ByIdAsync(string appId, CancellationToken ct = default)
+    {
+        try { return await SteamById(appId, "", ct); }
+        catch (Exception e) when (Expected(e, ct)) { return null; }
+    }
+
+    private async Task<GameInfo?> SteamById(string id, string fallbackName, CancellationToken ct)
+    {
         using var details = await Get($"https://store.steampowered.com/api/appdetails?appids={id}&l=english", ct);
-        if (details == null || !details.RootElement.GetProperty(id.ToString()).TryGetProperty("data", out var d))
-            return new GameInfo(Clean(S(hit, "name")), "", "", "", "", "", "Steam");
-        var genre = d.TryGetProperty("genres", out var g) ? string.Join(", ", g.EnumerateArray().Take(3).Select(x => S(x, "description"))) : "";
-        var dev = d.TryGetProperty("developers", out var dv) ? string.Join(", ", dv.EnumerateArray().Take(2).Select(x => x.GetString())) : "";
+        if (details == null || !details.RootElement.TryGetProperty(id, out var entry) || !entry.TryGetProperty("data", out var d))
+            return fallbackName.Length == 0 ? null : new GameInfo(fallbackName, "", "", "", "", "", "Steam", new GameDetails { SteamAppId = id });
+        return ParseSteam(id, d);
+    }
+
+    /// <summary>Turns Steam's appdetails data into our own record. Public so it can be tested.</summary>
+    public static GameInfo ParseSteam(string id, JsonElement d)
+    {
+        List<string> Names(string prop, string field, int take) => d.TryGetProperty(prop, out var g) && g.ValueKind == JsonValueKind.Array
+            ? g.EnumerateArray().Take(take).Select(x => field.Length == 0 ? x.GetString() ?? "" : S(x, field)).Where(x => x.Length > 0).ToList() : [];
+        var genres = Names("genres", "description", 4);
+        var devs = Names("developers", "", 2);
+        var pubs = Names("publishers", "", 2);
         var date = d.TryGetProperty("release_date", out var rd) ? S(rd, "date") : "";
-        return new GameInfo(Clean(S(d, "name")), genre, dev, date, Clean(S(d, "short_description")), S(d, "header_image"), "Steam");
+        string Req(string key) => d.TryGetProperty("pc_requirements", out var pr) && pr.ValueKind == JsonValueKind.Object ? Clean(Regex.Replace(S(pr, key), @"(?i)<br\s*/?>|</li>", "\n")) : "";
+        var shots = d.TryGetProperty("screenshots", out var sh) && sh.ValueKind == JsonValueKind.Array ? sh.EnumerateArray().Select(x => S(x, "path_full")).Where(x => x.StartsWith("https://", StringComparison.Ordinal)).Take(8).ToList() : [];
+        int? score = d.TryGetProperty("metacritic", out var mc) && mc.ValueKind == JsonValueKind.Object && mc.TryGetProperty("score", out var sc) && sc.TryGetInt32(out var sv) ? sv : null;
+        var about = Clean(S(d, "about_the_game"));
+        if (about.Length > 1400) about = about[..1400].TrimEnd() + "…";
+        var details = new GameDetails
+        {
+            SteamAppId = id, Short = Clean(S(d, "short_description")), About = about,
+            Developer = string.Join(", ", devs), Publisher = string.Join(", ", pubs), Released = date, Website = S(d, "website"), Rating = score,
+            Genres = genres, Features = Names("categories", "description", 8).Where(f => f is "Single-player" or "Multi-player" or "Co-op" or "Online Co-op" or "PvP" or "Steam Achievements" or "Full controller support" or "Partial Controller Support" or "Steam Cloud" or "Cross-Platform Multiplayer" or "Remote Play Together").Take(5).ToList(),
+            MinRequirements = Req("minimum"), RecRequirements = Req("recommended"), ScreenUrls = shots,
+            HeroUrl = GameDetails.SteamImage(id, "library_hero.jpg"), PosterUrl = GameDetails.SteamImage(id, "library_600x900.jpg"), LogoUrl = GameDetails.SteamImage(id, "logo.png"),
+        };
+        return new GameInfo(Clean(S(d, "name")), string.Join(", ", genres.Take(3)), string.Join(", ", devs), date, details.Short, S(d, "header_image"), "Steam", details);
+    }
+
+    /// <summary>Saves the hero, box art, logo and a few screenshots to the folder and writes their paths into the details.</summary>
+    public async Task SaveImagesAsync(GameDetails d, string folder, CancellationToken ct = default)
+    {
+        d.Hero = d.HeroUrl.Length > 0 ? await DownloadCoverAsync(d.HeroUrl, folder, ct) : "";
+        d.Poster = d.PosterUrl.Length > 0 ? await DownloadCoverAsync(d.PosterUrl, folder, ct) : "";
+        d.Logo = d.LogoUrl.Length > 0 ? await DownloadCoverAsync(d.LogoUrl, folder, ct) : "";
+        d.Shots = [];
+        foreach (var url in d.ScreenUrls.Take(6))
+            if (await DownloadCoverAsync(url, folder, ct) is { Length: > 0 } path) d.Shots.Add(path);
+        // Older games have no wide hero picture: the first screenshot makes a good banner.
+        if (d.Hero.Length == 0 && d.Shots.Count > 0) d.Hero = d.Shots[0];
     }
 
     private async Task<GameInfo?> Rawg(string name, CancellationToken ct)

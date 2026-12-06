@@ -369,3 +369,102 @@ public class StoreUpgradeTests
         Assert.Equal(60, new GameProfile().TimerMinutes);
     }
 }
+
+public class LauncherTests
+{
+    [Fact]
+    public void Vdf_reads_nested_blocks_and_playtimes()
+    {
+        var text = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t\t\"394360\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"LastPlayed\"\t\t\"1700000000\"\n\t\t\t\t\t\t\"Playtime\"\t\t\"3600\"\n\t\t\t\t\t}\n\t\t\t\t\t\"730\" { \"Playtime\" \"120\" }\n\t\t\t\t\t\"999\" { \"LastPlayed\" \"1\" }\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}";
+        var hours = Steam.Playtimes(text);
+        Assert.Equal(3600, hours["394360"]);
+        Assert.Equal(120, hours["730"]);
+        Assert.False(hours.ContainsKey("999"));
+        var root = Vdf.Parse(text);
+        Assert.NotNull(Vdf.Dig(root, "usERlocalconfigstore/software"));
+        Assert.Null(Vdf.Dig(root, "nothing/here"));
+        Assert.Empty(Steam.Playtimes("not a vdf file"));
+    }
+
+    [Fact]
+    public void Epic_manifest_gives_name_and_exe_but_skips_add_ons_and_unfinished_installs()
+    {
+        var game = "{\"DisplayName\":\"WWI Isonzo\",\"InstallLocation\":\"D:\\\\Epic Games\\\\Isonzo\",\"LaunchExecutable\":\"Isonzo/Binaries/Win64/Isonzo.exe\",\"AppName\":\"abc\",\"MainGameAppName\":\"abc\",\"AppCategories\":[\"public\",\"games\",\"applications\"]}";
+        var g = Launchers.EpicFromJson(game)!;
+        Assert.Equal(("Epic", "WWI Isonzo"), (g.Source, g.Name));
+        Assert.EndsWith(@"Binaries\Win64\Isonzo.exe", g.Exe);
+        Assert.Null(Launchers.EpicFromJson(game.Replace("\"AppName\":\"abc\"", "\"AppName\":\"dlc\"")));
+        Assert.Null(Launchers.EpicFromJson(game.Replace("\"games\"", "\"addons\"")));
+        Assert.Null(Launchers.EpicFromJson(game.Replace("\"AppName\"", "\"bIsIncompleteInstall\":true,\"AppName\"")));
+        Assert.Null(Launchers.EpicFromJson("{ broken"));
+    }
+
+    [Fact]
+    public void Launcher_is_guessed_from_the_folder()
+    {
+        Assert.Equal("Ubisoft Connect", Launchers.SourceOf(@"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Far Cry 6\FarCry6.exe"));
+        Assert.Equal("EA app", Launchers.SourceOf(@"D:\Program Files\EA Games\FC 25\FC25.exe"));
+        Assert.Equal("Xbox", Launchers.SourceOf(@"E:\XboxGames\Forza\Content\Forza.exe"));
+        Assert.Equal("Other", Launchers.SourceOf(@"E:\Random\thing.exe"));
+        Assert.Equal("Far Cry 6", Launchers.NameFromFolder(@"C:\x\games\Far Cry 6\"));
+    }
+
+    [Fact]
+    public void Scanning_this_pc_never_crashes()
+    {
+        var found = Launchers.ScanAll(null);
+        Assert.NotNull(found);
+        Assert.All(found, f => Assert.False(string.IsNullOrWhiteSpace(f.Name)));
+    }
+}
+
+public class DetailsTests
+{
+    [Theory]
+    [InlineData("Minimum: OS: Windows 10 Processor: Core i5 Memory: 8 GB RAM Graphics: GTX 960", 8)]
+    [InlineData("Memory: 4096 MB RAM", 4)]
+    [InlineData("needs 16 GB RAM and a good card", 16)]
+    [InlineData("OS: Windows 10, no numbers here", null)]
+    public void Memory_need_is_read_from_the_requirements(string text, int? expected) => Assert.Equal(expected, GameDetails.RamGb(text));
+
+    [Fact]
+    public void Steam_store_data_becomes_game_details()
+    {
+        var json = "{\"name\":\"Hearts of Iron IV\",\"short_description\":\"Lead your nation.\",\"about_the_game\":\"<p>Your <b>nation</b> awaits.</p>\",\"developers\":[\"Paradox Development Studio\"],\"publishers\":[\"Paradox Interactive\"],\"header_image\":\"https://x/header.jpg\",\"release_date\":{\"date\":\"6 Jun, 2016\"},\"genres\":[{\"description\":\"Simulation\"},{\"description\":\"Strategy\"}],\"categories\":[{\"description\":\"Single-player\"},{\"description\":\"Valve Anti-Cheat enabled\"},{\"description\":\"Steam Cloud\"}],\"metacritic\":{\"score\":79},\"pc_requirements\":{\"minimum\":\"<ul><li>Memory: 4 GB RAM</li></ul>\"},\"screenshots\":[{\"path_full\":\"https://x/1.jpg\"},{\"path_full\":\"http://bad/2.jpg\"}]}";
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var info = Catalog.ParseSteam("394360", doc.RootElement);
+        var d = info.Details!;
+        Assert.Equal("Hearts of Iron IV", info.Name);
+        Assert.Equal("Simulation, Strategy", info.Genre);
+        Assert.Equal("Your nation awaits.", d.About);
+        Assert.Equal(79, d.Rating);
+        Assert.Equal(["Single-player", "Steam Cloud"], d.Features);
+        Assert.Equal(["https://x/1.jpg"], d.ScreenUrls);
+        Assert.Equal(4, GameDetails.RamGb(d.MinRequirements));
+        Assert.EndsWith("/394360/library_hero.jpg", d.HeroUrl);
+        Assert.True(new GameDetails().ShouldSearch(DateTime.UtcNow));
+        Assert.False(new GameDetails { TriedUtc = DateTime.UtcNow }.ShouldSearch(DateTime.UtcNow));
+        Assert.False(d.ShouldSearch(DateTime.UtcNow));
+    }
+
+    [Fact]
+    public void Details_banner_and_hours_survive_the_database()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gbt-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var store = new Store(dir);
+            var g = new Game { Name = "G", ExePath = @"C:\g.exe", Banner = @"C:\b.jpg", Details = new GameDetails { SteamAppId = "1", Developer = "Dev", Genres = ["RPG"], Shots = ["a.jpg"] } };
+            store.Save(g);
+            var back = store.Games()[0];
+            Assert.Equal(@"C:\b.jpg", back.Banner);
+            Assert.Equal("Dev", back.Details!.Developer);
+            Assert.Equal(["a.jpg"], back.Details.Shots);
+            back.Details.About = "changed";
+            store.Save(back);
+            Assert.Equal("changed", store.Games()[0].Details!.About);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}

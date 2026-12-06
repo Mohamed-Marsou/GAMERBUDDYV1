@@ -30,7 +30,7 @@ public sealed partial class App
         Theme.Motion = false;
         foreach (var (gender, dark, pages) in new (Gender, bool, string[])[]
         {
-            (Gender.Female, true, ["Home", "Library", "Game", "Health", "Shortcuts", "Settings", "Profile", "Report"]),
+            (Gender.Female, true, ["Home", "Library", "Game", "Rich", "Health", "Shortcuts", "Settings", "Profile", "Report"]),
             (Gender.Male, false, ["Home", "Game", "Health", "Profile"]),
         })
         {
@@ -57,6 +57,7 @@ public sealed partial class App
         Settings.Reminders[0].On = true;
         var names = new[] { ("Neon Drift", "Racing"), ("Iron Frontier", "Strategy"), ("Void Harbor", "Adventure"), ("Skyforge", "Action"), ("Ashen Vale", "RPG") };
         var games = names.Select((n, i) => { var g = new Game { Name = n.Item1, Genre = n.Item2, ExePath = $@"C:\Games\{n.Item1}\{n.Item1.Replace(" ", "")}.exe", Favorite = i == 0, Source = "Steam", Description = "Sample game used for the screenshots." }; Store.Save(g); return g; }).ToList();
+        Store.Save(new Game { Name = "Hearts of Iron IV", ExePath = @"C:\Games\hoi4\hoi4.exe", Source = "Steam", Details = new GameDetails { SteamAppId = "394360" } });
         var now = DateTime.UtcNow;
         var cleanedAt = now.AddDays(-25);
         Store.AddEvent(cleanedAt, "Cleaned dust filters", "Maintenance", null);

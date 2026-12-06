@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(Ui.Col(4, Ui.Title("Library"), Ui.Soft("Only the games you add are tracked.")));
-        var actions = Ui.Row(12, Ui.Button("Import from Steam", ImportSteam), Ui.IconButton("Plus", "Add game", AddGame, true));
+        var actions = Ui.Row(12, Ui.Button("Find my games", ImportGames), Ui.IconButton("Plus", "Add game", AddGame, true));
         Grid.SetColumn(actions, 1);
         actions.VerticalAlignment = VerticalAlignment.Top;
         header.Children.Add(actions);
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
                 .Where(g => _filter == "all" || (_filter == "fav" && g.Favorite) || (_filter == "recent" && sessions.Any(s => s.GameId == g.Id))).ToList();
             host.Content = found.Count > 0
                 ? Ui.Grid12([.. found.Select(g => ((UIElement)GameCard(g, sessions), 3))])
-                : Ui.Card(Ui.Row(24, Ui.Mascot(MascotMood.Sleeping, 96), Ui.Col(8, Ui.H2(games.Count == 0 ? "Nothing here yet" : "No games match"), Ui.Soft(games.Count == 0 ? "Add a game with its .exe file, or import from Steam." : "Try another word or filter."))), 32);
+                : Ui.Card(Ui.Row(24, Ui.Mascot(MascotMood.Sleeping, 96), Ui.Col(8, Ui.H2(games.Count == 0 ? "Nothing here yet" : "No games match"), Ui.Soft(games.Count == 0 ? "Add a game with its .exe file, or let Gamer Buddy find your games." : "Try another word or filter."))), 32);
         }
         search.TextChanged += (_, _) => { _query = search.Text; hint.Visibility = _query.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); };
         Fill();
@@ -56,7 +56,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(chips, 1);
         bar.Children.Add(chips);
 
-        var steam = Ui.Card(Ui.Row(24, Ui.Col(4, Ui.H2("Add your whole Steam library at once"), Ui.Soft("Gamer Buddy finds installed games from Steam's own files. Nothing leaves this PC.")).Align(HorizontalAlignment.Left), Ui.Button("Import from Steam", ImportSteam, true)));
+        var steam = Ui.Card(Ui.Row(24, Ui.Col(4, Ui.H2("Move in with one click"), Ui.Soft("Gamer Buddy finds installed games from Steam, Epic, GOG, Ubisoft Connect, the EA app and Xbox, and brings your Steam and GOG hours. Nothing leaves this PC.")).Align(HorizontalAlignment.Left), Ui.Button("Find my games", ImportGames, true)));
         return Ui.Page(header, bar, host, games.Count > 0 ? steam : null);
     }
 
@@ -123,6 +123,12 @@ public sealed partial class MainWindow
         game.Description = info.Description;
         game.Source = info.Source;
         game.Cover = await catalog.DownloadCoverAsync(info.CoverUrl, _app.Store.CoverFolder, ct);
+        if (info.Details != null)
+        {
+            info.Details.TriedUtc = DateTime.UtcNow;
+            await catalog.SaveImagesAsync(info.Details, _app.Store.CoverFolder, ct);
+            game.Details = info.Details;
+        }
     }
 
     private string PickPicture(string title, string folder)
@@ -137,19 +143,24 @@ public sealed partial class MainWindow
 
     private string PickCover() => PickPicture("Pick a cover picture", _app.Store.CoverFolder);
 
-    private void Confirm(Game game, double hoursBefore)
+    private void Confirm(Game game, double hoursBefore, bool playedBefore = false)
     {
         var name = new TextBox { Text = game.Name, MaxLength = 100 }.Name("Game name");
         var hours = new TextBox { Text = hoursBefore > 0 ? hoursBefore.ToString("0.#", CultureInfo.InvariantCulture) : "", MaxLength = 6, Width = 120, HorizontalAlignment = HorizontalAlignment.Left }.Name("Hours already played");
         var process = new TextBox { Text = game.ProcessName, MaxLength = 80 }.Name("Real game process name");
         var found = game.Source.Length > 0;
         void Keep() { game.Name = name.Text.Trim().Length > 0 ? name.Text.Trim() : game.Name; game.ProcessName = process.Text.Trim().Replace(".exe", "", StringComparison.OrdinalIgnoreCase); double.TryParse(hours.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out hoursBefore); }
+        var hoursBox = Ui.Col(8, Ui.Faint("How many hours did you already play? (a rough number is fine)"), hours);
+        hoursBox.Visibility = playedBefore ? Visibility.Visible : Visibility.Collapsed;
+        Button first = null!, before = null!;
+        first = Ui.Chip("First time playing it", !playedBefore, () => { Keep(); Confirm(game, hoursBefore, false); });
+        before = Ui.Chip("I played it before", playedBefore, () => { Keep(); Confirm(game, hoursBefore, true); });
         Modal(Ui.Col(12,
             Ui.H2(found ? "Is this the game?" : "No details found"),
-            Ui.Cover(game, 180),
-            Ui.Soft(found ? $"Found on {game.Source}. {game.Genre}" : "A generic page will be used. You can add a cover, or just add it."),
+            Ui.Cover(game, 160),
+            Ui.Soft(found ? $"Found on {game.Source}. {game.Genre}" : "A generic page will be used. You can add a cover later, or just add it."),
             Ui.Faint("Name"), name,
-            Ui.Faint("Hours you already played (optional)"), hours,
+            Ui.Faint("Is this new to you? (optional)"), Ui.Row(8, first, before), hoursBox,
             Ui.Faint("Started by a launcher? Type the real game's process name (optional)"), process,
             Ui.Faint(game.ExePath),
             Ui.Row(8,
@@ -159,62 +170,101 @@ public sealed partial class MainWindow
                     var catalog = _app.Catalog;
                     var info = await catalog.SearchAsync(game.Name);
                     if (info != null) await Fill(game, info, catalog, CancellationToken.None);
-                    Confirm(game, hoursBefore);
+                    Confirm(game, hoursBefore, playedBefore);
                 }),
-                Ui.Button("Add a cover", () => { var c = PickCover(); if (c.Length > 0) { Keep(); game.Cover = c; Confirm(game, hoursBefore); } })),
+                Ui.Button("Add a cover", () => { var c = PickCover(); if (c.Length > 0) { Keep(); game.Cover = c; Confirm(game, hoursBefore, playedBefore); } })),
             Ui.Row(8, Ui.Button("Cancel", CloseModal), Ui.Button("Add to library", () =>
             {
                 Keep();
                 _app.Store.Save(game);
-                if (hoursBefore > 0) _app.Store.AddManualSession(game.Id, DateTime.UtcNow.AddDays(-1).AddHours(-hoursBefore), TimeSpan.FromHours(hoursBefore));
+                if (playedBefore && hoursBefore > 0) _app.Store.AddManualSession(game.Id, DateTime.UtcNow.AddDays(-1).AddHours(-hoursBefore), TimeSpan.FromHours(hoursBefore));
                 CloseModal();
                 Go(() => GamePage(game), "Library");
             }, true))));
     }
 
-    // ---------- steam ----------
-    private static string? SteamRoot()
+    // ---------- find my games (every launcher) ----------
+    private async void ImportGames()
     {
-        var reg = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        foreach (var c in new[] { reg?.Replace('/', '\\'), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam") })
-            if (!string.IsNullOrEmpty(c) && Directory.Exists(c)) return c;
-        return null;
-    }
-
-    private async void ImportSteam()
-    {
-        var root = SteamRoot();
-        if (root == null) { Notice("Steam was not found", "Gamer Buddy could not find Steam on this PC. You can still add games by picking their .exe file."); return; }
-        Modal(Ui.Col(16, Ui.H2("Looking at your Steam library"), new ProgressBar { IsIndeterminate = true, Height = 6 }));
-        var found = await Task.Run(() => Steam.Scan(root));
+        Modal(Ui.Col(16, Ui.H2("Looking for your games"), Ui.Soft("Checking Steam, Epic, GOG, Ubisoft Connect, the EA app, Xbox and the usual game folders on all your drives."),
+            new ProgressBar { IsIndeterminate = true, Height = 6 }));
+        var root = Launchers.SteamRoot();
+        var found = await Task.Run(() => Launchers.ScanAll(root));
         var known = _app.Store.Games().Select(g => g.ExePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var fresh = found.Where(f => !known.Contains(f.Exe)).OrderBy(f => f.Game.Name).ToList();
-        if (fresh.Count == 0) { Notice("Nothing new to add", found.Count == 0 ? "No installed Steam games were found." : "All your installed Steam games are already in the library."); return; }
+        var fresh = found.Where(f => !known.Contains(f.Exe)).ToList();
+        if (fresh.Count == 0) { Notice("Nothing new to add", found.Count == 0 ? "No installed games were found in the usual places. You can still add a game by picking its .exe file." : "All the games found are already in your library."); return; }
+
         var chosen = fresh.ToDictionary(f => f.Exe, _ => true);
-        var rows = Ui.Col(0, fresh.Select(f => (UIElement)Ui.Line(f.Game.Name, Ui.Switch(true, on => chosen[f.Exe] = on, "Add " + f.Game.Name), Path.GetFileName(f.Exe))).ToArray());
+        var withHours = true;
+        var haveHours = fresh.Any(f => f.Hours > 0);
+        var list = new ContentControl { Focusable = false };
+        void Draw()
+        {
+            var col = Ui.Col(0);
+            foreach (var group in fresh.GroupBy(f => f.Source))
+            {
+                col.Children.Add(Ui.Row(8, Ui.Label(group.Key, 15, "Text", true), Ui.Pill(group.Count() + (group.Count() == 1 ? " game" : " games"), "Cyan")).Margin(0, 16, 0, 4));
+                foreach (var f in group)
+                    col.Children.Add(Ui.Line(f.Name, Ui.Switch(chosen[f.Exe], on => chosen[f.Exe] = on, "Add " + f.Name), f.Hours is > 0 ? $"{f.Hours:0.#} h played" : null));
+            }
+            list.Content = col;
+        }
+        Draw();
+        var all = Ui.Row(8, Ui.Chip("Select all", false, () => { foreach (var k in chosen.Keys.ToList()) chosen[k] = true; Draw(); }), Ui.Chip("Select none", false, () => { foreach (var k in chosen.Keys.ToList()) chosen[k] = false; Draw(); }));
         Modal(Ui.Col(16,
-            Ui.H2($"Found {fresh.Count} games"), Ui.Soft("Pick the ones to add. If a game starts through a launcher, you can fix it later on its page."),
-            rows,
-            Ui.Row(8, Ui.Button("Cancel", CloseModal), Ui.Button("Add games", async () =>
+            Ui.H2($"Found {fresh.Count} games"),
+            Ui.Soft("Pick the ones to track. Gamer Buddy only tracks what you add."),
+            haveHours ? Ui.Line("Bring my hours played", Ui.Switch(true, v => withHours = v, "Bring my hours played"), "Steam and GOG keep your hours on this PC. Epic, Ubisoft and EA do not share theirs.") : Ui.Faint("Epic, Ubisoft and EA do not keep your hours on this PC. You can add them on each game's page."),
+            all, list,
+            Ui.Row(8, Ui.Button("Cancel", CloseModal), Ui.Button("Add the games I picked", async () =>
             {
                 var picked = fresh.Where(f => chosen[f.Exe]).ToList();
-                var added = new List<(Game, string)>();
-                foreach (var (game, exe) in picked)
+                var added = new List<(Game Game, FoundGame Found)>();
+                foreach (var f in picked)
                 {
-                    var g = new Game { Name = game.Name, ExePath = exe, Source = "Steam" };
+                    var g = new Game { Name = f.Name, ExePath = f.Exe, Source = f.Source };
+                    if (f.Source == "Steam" && f.Id.Length > 0) g.Details = new GameDetails { SteamAppId = f.Id };
                     _app.Store.Save(g);
-                    added.Add((g, game.AppId));
+                    if (withHours && f.Hours is > 0 and var h) _app.Store.AddManualSession(g.Id, DateTime.UtcNow.AddDays(-1).AddHours(-h), TimeSpan.FromHours(h));
+                    added.Add((g, f));
                 }
                 CloseModal();
                 GoNamed("Library");
-                var catalog = _app.Catalog;
-                foreach (var (g, appId) in added)
-                {
-                    g.Cover = await catalog.DownloadCoverAsync($"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg", _app.Store.CoverFolder);
-                    if (g.Cover.Length > 0) _app.Store.Save(g);
-                }
+                foreach (var (g, _) in added) await EnrichAsync(g);
                 if (_pageName == "Library") Refresh();
-            }, true))), 640);
+            }, true))), 680);
+    }
+
+    private readonly HashSet<long> _enriching = [];
+
+    /// <summary>Looks the game up online once (Steam's store pages, no key needed) and keeps the pictures and facts on this PC.</summary>
+    private async Task EnrichAsync(Game game, bool force = false)
+    {
+        if (_enriching.Contains(game.Id)) return;
+        var d = game.Details ?? new GameDetails();
+        if (!force && !d.ShouldSearch(DateTime.UtcNow) && d.SteamAppId.Length == 0) return;
+        if (!force && d.HasAnything) return;
+        _enriching.Add(game.Id);
+        try
+        {
+            var catalog = _app.Catalog;
+            var info = d.SteamAppId.Length > 0 ? await catalog.ByIdAsync(d.SteamAppId) : await catalog.SearchAsync(game.Name);
+            if (info?.Details is { } fresh)
+            {
+                fresh.TriedUtc = DateTime.UtcNow;
+                await catalog.SaveImagesAsync(fresh, _app.Store.CoverFolder);
+                game.Details = fresh;
+                if (game.Genre.Length == 0) game.Genre = info.Genre;
+                if (game.Developer.Length == 0) game.Developer = info.Developer;
+                if (game.Released.Length == 0) game.Released = info.Released;
+                if (game.Description.Length == 0) game.Description = info.Description;
+                if (game.Cover.Length == 0) game.Cover = await catalog.DownloadCoverAsync(info.CoverUrl, _app.Store.CoverFolder);
+            }
+            else { d.TriedUtc = DateTime.UtcNow; game.Details = d; }
+            _app.Store.Save(game);
+        }
+        catch (Exception e) { App.Log(e); }
+        finally { _enriching.Remove(game.Id); }
     }
 
     // ---------- edit and remove ----------
