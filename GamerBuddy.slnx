@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/GamerBuddy.Core/GamerBuddy.Core.csproj" />
+  <Project Path="src/GamerBuddy.App/GamerBuddy.App.csproj" />
+  <Project Path="tests/GamerBuddy.Tests/GamerBuddy.Tests.csproj" />
+</Solution>
