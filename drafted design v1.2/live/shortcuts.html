@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamer Buddy · Shortcuts</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.kb{display:flex;flex-direction:column;gap:8px;align-items:center}
+.kr{display:flex;gap:8px;width:100%;max-width:880px}
+.k{flex:1;height:52px;border-radius:12px;background:var(--raise);border:1px solid var(--line);border-bottom-width:4px;display:grid;place-items:center;font:700 14px var(--disp);color:var(--mu);transition:transform .18s var(--ease),background .18s,color .18s}
+.k.w2{flex:1.8}.k.w3{flex:2.6}.k.space{flex:6}
+.k.lit{background:var(--volt);color:var(--voltx);border-color:transparent;transform:translateY(-5px)}
+.sc{display:grid;grid-template-columns:44px 1fr auto auto 56px;gap:16px;align-items:center;padding:12px 10px;border-top:1px solid var(--line);border-radius:12px;transition:background .2s}
+.sc:hover{background:var(--raise)}
+.sc.off .keys{opacity:.4}
+</style>
+</head>
+<body>
+<main>
+  <div class="page">
+    <div class="pagehead"><div><h1>Keys</h1><p>Do things without leaving your game. Hover a line to see it on the keyboard.</p></div>
+      <div class="row"><button class="btn" data-open="rec"><i data-icon="keys"></i>Try a shortcut</button></div></div>
+
+    <section class="card rv"><div class="kb" id="kb"></div><p class="small mu" style="text-align:center" id="what">Hover a shortcut below</p></section>
+
+    <section class="card rv"><h2>Anywhere, even over your game</h2><div id="global"></div></section>
+    <section class="card rv"><h2>Inside Gamer Buddy</h2><div id="local"></div></section>
+  </div>
+</main>
+<div class="veilbg" id="rec"><div class="modal" role="dialog" aria-label="Try a shortcut" style="align-items:center;text-align:center">
+  <img class="buddy" src="assets/img/max-male-watching.svg" width="110" alt="Buddy"><h2>Press any keys</h2><div class="row wrap" id="pressed" style="justify-content:center;min-height:34px"><span class="mu">Waiting…</span></div><button class="btn" data-close>Close</button>
+</div></div>
+<script src="assets/app.js"></script>
+<script>
+shell('shortcuts');
+const rowsKb = [['Esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Back|w2'], ['Tab|w2', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'], ['Caps|w2', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Enter|w2'], ['Shift|w3', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', '/', 'Shift|w3'], ['Ctrl|w2', 'Win', 'Alt', 'Space|space', 'Alt', 'Ctrl|w2']];
+$('#kb').innerHTML = rowsKb.map(r => `<div class="kr">${r.map(x => { const [n, c] = x.split('|'); return `<span class="k ${c || ''}" data-k="${n}">${n}</span>`; }).join('')}</div>`).join('');
+const G = [['layers', 'Show or hide the overlay', 'Ctrl Shift H'], ['check', 'Dismiss the newest pop-up', 'Ctrl Shift O'], ['bell', 'Mute alerts for this session', 'Ctrl Shift M'], ['clock', 'Start or stop the session timer', 'Ctrl Shift T'], ['warn', 'Mark this moment on the graph', 'Ctrl Shift K'], ['reset', 'Pause water and walk reminders', 'Ctrl Shift R'], ['home', 'Open or hide Gamer Buddy', 'Ctrl Shift G']];
+const L = [['search', 'Search games and actions', 'Ctrl K'], ['x', 'Close menus and dialogs', 'Esc'], ['keys', 'Show this page', 'Shift /']];
+const row = ([i, n, k], on = true) => `<div class="sc" data-keys="${k}" data-name="${n}">${ic(i)}<b>${n}</b><span class="row keys" style="gap:6px">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><button class="btn sm" data-open="rec">Change</button><button class="sw" role="switch" aria-checked="${on}" aria-label="${n}"></button></div>`;
+$('#global').innerHTML = G.map((s, i) => row(s, i !== 5)).join('');
+$('#local').innerHTML = L.map(s => row(s)).join('');
+const light = keys => $$('.k').forEach(k => k.classList.toggle('lit', keys.includes(k.dataset.k)));
+$$('.sc').forEach(r => {
+  r.classList.toggle('off', r.querySelector('.sw').getAttribute('aria-checked') !== 'true');
+  r.addEventListener('pointerenter', () => { light(r.dataset.keys.split(' ')); $('#what').textContent = r.dataset.name; });
+  r.addEventListener('pointerleave', () => { light([]); $('#what').textContent = 'Hover a shortcut below'; });
+  r.querySelector('.sw').addEventListener('click', () => setTimeout(() => r.classList.toggle('off', r.querySelector('.sw').getAttribute('aria-checked') !== 'true')));
+});
+const down = new Set();
+const norm = e => ({ Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Escape: 'Esc', ' ': 'Space', Meta: 'Win', Backspace: 'Back', CapsLock: 'Caps' }[e.key] || (e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.key));
+addEventListener('keydown', e => { down.add(norm(e)); light([...down]); if ($('#rec.open')) { e.preventDefault(); $('#pressed').innerHTML = [...down].map(k => `<kbd>${k}</kbd>`).join(''); } });
+addEventListener('keyup', e => { down.delete(norm(e)); light([...down]); });
+boot();
+</script>
+</body>
+</html>

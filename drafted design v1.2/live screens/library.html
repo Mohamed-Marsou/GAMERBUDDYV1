@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Library</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; }
+.item { animation: in .5s var(--ease) both; }
+@keyframes in { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+.item .over h3 { margin-bottom: 3px; }
+.item .over p { font-size: 12.5px; color: #c3c8de; }
+.found { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-color: color-mix(in srgb, var(--violet) 55%, transparent); }
+.stack { display: flex; } .stack span { width: 44px; height: 44px; margin-left: -12px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--display); color: #fff; border: 3px solid var(--surface); } .stack span:first-child { margin-left: 0; }
+.addtile { display: grid; place-items: center; text-align: center; gap: 10px; aspect-ratio: 2/3; border-radius: 16px; border: 2px dashed var(--line-2); color: var(--muted); padding: 20px; transition: transform .3s var(--ease), border-color .2s, color .2s; }
+.addtile:hover { transform: translateY(-6px); border-color: var(--volt); color: var(--text); }
+.shelf.list { grid-template-columns: 1fr; gap: 10px; }
+.shelf.list .poster { aspect-ratio: auto; height: 96px; transform: none; }
+.shelf.list .poster img { object-position: center 25%; }
+.shelf.list .over { inset: 0; transform: none; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: linear-gradient(90deg, rgba(5,6,12,.95), rgba(5,6,12,.55)); }
+.shelf.list .quick { margin: 0; opacity: 1; } .shelf.list .corner { display: none; } .shelf.list .addtile { aspect-ratio: auto; height: 76px; }
+</style>
+</head>
+<body data-page="library" data-title="Library">
+<script src="assets/app.js"></script>
+<main id="main"><div class="wrap">
+  <div class="pagehead">
+    <div><h1>Your games</h1><p>4 games · 543 hours. Click any cover to open it.</p></div>
+    <div class="row"><a class="btn" href="find-games.html" data-icon="search">Find my games</a><button class="btn primary" type="button" data-icon="plus" onclick="GB.toast({title:'Pick a game file',text:'In the app this opens the Windows file picker.'})">Add a game</button></div>
+  </div>
+
+  <section class="card found spot">
+    <div class="stack" aria-hidden="true"><span style="background:#2b6cff">E</span><span style="background:#c93b3b">R</span><span style="background:#2d7d52">U</span></div>
+    <div style="flex:1 1 320px"><h2>3 new games found on this PC</h2><p class="muted">Isonzo (Epic), Valorant (Riot) and Far Cry 6 (Ubisoft). I look in the background, you just say yes.</p></div>
+    <button class="btn primary" type="button" onclick="GB.toast({title:'3 games added',text:'Covers and details arrive in a few seconds.',mood:'cheering'});this.closest('section').hidden=true">Add all</button>
+    <a class="btn ghost" href="find-games.html">Review</a>
+  </section>
+
+  <div class="row between">
+    <div class="seg" role="group" aria-label="Filter" id="filter"><button type="button" aria-pressed="true" data-f="all">All</button><button type="button" aria-pressed="false" data-f="fav">Favourites</button><button type="button" aria-pressed="false" data-f="hot">Ran warm</button></div>
+    <div class="row">
+      <label class="row" style="gap:8px"><span class="muted small">Sort</span><select class="field" id="sort" style="width:170px"><option value="last">Last played</option><option value="hours">Most played</option><option value="name">Name</option></select></label>
+      <div class="seg" role="group" aria-label="View" id="view"><button type="button" aria-pressed="true" data-v="grid" aria-label="Covers" data-icon="grid"></button><button type="button" aria-pressed="false" data-v="list" aria-label="List" data-icon="list"></button></div>
+    </div>
+  </div>
+
+  <section class="shelf" id="shelf" aria-live="polite"></section>
+</div></main>
+<script>
+const shelf = document.getElementById('shelf');
+let filter = 'all', sort = 'last';
+function draw() {
+  let list = GB.GAMES.filter((g) => filter === 'all' || (filter === 'fav' && g.fav) || (filter === 'hot' && g.cpu >= 74));
+  if (sort === 'hours') list = [...list].sort((a, b) => b.hours - a.hours);
+  if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  shelf.innerHTML = list.map((g, i) => `
+    <div class="item" style="animation-delay:${i * 70}ms">
+      <div class="poster" data-tilt>
+        <a href="${GB.gameUrl(g.id)}" aria-label="Open ${g.name}" style="display:block;height:100%"><img src="${GB.art(g.id, 'cap')}" alt=""></a>
+        <span class="pill ${g.cpu >= 74 ? 'heat' : 'ok'} corner" style="background:rgba(5,6,12,.8);color:${g.cpu >= 74 ? '#ffa63d' : '#43eba4'}">${g.cpu >= 74 ? 'Runs warm' : 'Runs cool'}</span>
+        <div class="over">
+          <div><h3>${g.name}</h3><p>${g.hours} h · ${g.last}</p></div>
+          <div class="quick"><button type="button" class="btn sm primary" data-play="${g.id}">${GB.icon('play', 'fill')} Play</button><a class="btn sm" style="background:rgba(255,255,255,.12);color:#fff" href="${GB.gameUrl(g.id, 'overlay')}" aria-label="On-screen stats for ${g.name}">${GB.icon('overlay')}</a><a class="btn sm" style="background:rgba(255,255,255,.12);color:#fff" href="${GB.gameUrl(g.id, 'performance')}" aria-label="Performance of ${g.name}">${GB.icon('health')}</a></div>
+        </div>
+      </div>
+    </div>`).join('') + `<a class="addtile" href="find-games.html">${GB.icon('plus')}<span><b style="color:var(--text)">Add more games</b><br><span class="small">Search your launchers</span></span></a>`;
+}
+document.getElementById('filter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { filter = b.dataset.f; draw(); } });
+document.getElementById('view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) shelf.classList.toggle('list', b.dataset.v === 'list'); });
+document.getElementById('sort').onchange = (e) => { sort = e.target.value; draw(); };
+draw();
+</script>
+</body>
+</html>

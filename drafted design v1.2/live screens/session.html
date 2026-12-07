@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Session report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.recap { position: relative; overflow: hidden; min-height: 240px; display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; color: #fff; padding: 28px; }
+.recap > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.recap::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(5,6,12,.95), rgba(5,6,12,.55)); }
+.recap > * { position: relative; z-index: 2; }
+.recap .num { font-size: 40px; }
+.recap p { color: #c3c8de; }
+.moment { position: sticky; top: 80px; z-index: 10; display: flex; gap: 28px; flex-wrap: wrap; }
+.moment .num { font-size: 24px; }
+.grade { width: 128px; height: 128px; border-radius: 28px; display: grid; place-items: center; font: 700 68px var(--display); color: #10170a; background: #c8ff3e; animation: pop .7s var(--ease), tilt 5s ease-in-out infinite; }
+@keyframes tilt { 50% { transform: rotate(4deg) scale(1.03); } }
+</style>
+</head>
+<body data-page="library" data-title="Session report">
+<script src="assets/app.js"></script>
+<main id="main"><div class="wrap">
+  <a class="btn" href="game.html?id=rdr#sessions" style="align-self:flex-start" data-icon="back">Back to Red Dead Redemption 2</a>
+  <section class="card recap">
+    <img class="bg" src="assets/art/rdr-hero.webp" alt="">
+    <div class="grade" role="img" aria-label="Session grade A">A</div>
+    <div style="flex:1 1 280px"><span class="eyebrow">Yesterday · 19:22 to 21:14</span><h1 style="margin:8px 0">Great run, Mohamed</h1><p>Smooth, cool, and you took your water break.</p></div>
+    <div><span class="eyebrow">Length</span><div class="num">1 h 52</div></div>
+    <div><span class="eyebrow">Avg FPS</span><div class="num" data-count="72">0</div></div>
+    <div><span class="eyebrow">GPU peak</span><div class="num"><span data-count="76">0</span>°</div></div>
+  </section>
+
+  <section class="card moment" aria-live="polite">
+    <div><span class="eyebrow">Moment</span><div class="num" id="mTime">20:18</div></div>
+    <div><span class="eyebrow">FPS</span><div class="num volt" id="mFps">73</div></div>
+    <div><span class="eyebrow">GPU</span><div class="num heat" id="mGpu">71°</div></div>
+    <div><span class="eyebrow">CPU</span><div class="num violet" id="mCpu">66°</div></div>
+    <p class="muted small" style="align-self:center;margin-left:auto">Move over any graph to read that moment.</p>
+  </section>
+
+  <section class="card"><div class="cardhead"><h2>Frames per second</h2><span class="pill violet">1 marker: "stutter in town"</span></div><div id="c1"></div></section>
+  <section class="card"><div class="cardhead"><h2>Temperatures</h2><div class="legend"><span style="--c:var(--heat)">Graphics card</span><span style="--c:var(--violet)">Processor</span></div></div><div id="c2"></div></section>
+  <div class="grid">
+    <section class="card c6"><div class="cardhead"><h2>How hard it worked</h2><div class="legend"><span style="--c:var(--cyan)">GPU load</span><span style="--c:var(--ok)">CPU load</span></div></div><div id="c3"></div></section>
+    <section class="card c6"><div class="cardhead"><h2>Memory</h2><span class="muted small">GB of 16</span></div><div id="c4"></div></section>
+  </div>
+</div></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fps = GB.gen(90, 72, 5, 1).map((v, i) => (i > 40 && i < 45 ? v - 18 : v));
+const gpu = GB.gen(90, 68, 3, 2, 6), cpu = GB.gen(90, 63, 3, 3, 5);
+const time = (i) => { const m = 19 * 60 + 22 + Math.round(i * 112 / 89); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+const scrub = (i) => { $('mTime').textContent = time(i); $('mFps').textContent = Math.round(fps[i]); $('mGpu').textContent = Math.round(gpu[i]) + '°'; $('mCpu').textContent = Math.round(cpu[i]) + '°'; };
+const labels = ['19:22', '19:50', '20:18', '20:46', '21:14'];
+addEventListener('load', () => {
+  GB.line($('c1'), { height: 260, labels, at: time, onScrub: scrub, marks: [{ at: 42, label: 'stutter in town' }], series: [{ name: 'FPS', values: fps, color: 'var(--volt-text)' }] });
+  GB.line($('c2'), { height: 240, unit: '°', limit: 83, labels, at: time, onScrub: scrub, series: [{ name: 'GPU', values: gpu, color: 'var(--heat)' }, { name: 'CPU', values: cpu, color: 'var(--violet)' }] });
+  GB.line($('c3'), { height: 200, unit: '%', min: 0, max: 100, labels, at: time, onScrub: scrub, series: [{ name: 'GPU load', values: GB.gen(90, 92, 4, 4).map((v) => Math.min(100, v)), color: 'var(--cyan)' }, { name: 'CPU load', values: GB.gen(90, 46, 8, 5), color: 'var(--ok)' }] });
+  GB.line($('c4'), { height: 200, unit: ' GB', labels, at: time, onScrub: scrub, series: [{ name: 'Memory', values: GB.gen(90, 10, .5, 6, 1.6), color: 'var(--ok)' }] });
+});
+</script>
+</body>
+</html>

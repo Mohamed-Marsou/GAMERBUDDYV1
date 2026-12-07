@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamer Buddy · Health</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.card.verdict{flex-direction:row;align-items:center;gap:30px;flex-wrap:wrap;padding:30px}
+.part .num{font-size:36px}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.step button.tick{width:40px;height:40px;border-radius:13px;border:2px solid var(--line2);display:grid;place-items:center;color:transparent;transition:background .25s,transform .3s var(--ease)}
+.step button.tick:hover{transform:scale(1.1);color:var(--mu)}
+.step.done button.tick{background:var(--volt);border-color:transparent;color:var(--voltx)}
+.step.done h3{text-decoration:line-through;color:var(--mu)}
+.vs{display:grid;grid-template-columns:130px 1fr 56px;gap:12px;align-items:center}
+</style>
+</head>
+<body>
+<main>
+  <div class="page">
+    <div class="pagehead">
+      <div><h1>PC health</h1><p>Your PC over time, in plain words. Based on 214 hours of play and idle readings.</p></div>
+      <div class="row"><div class="chips" data-pick id="range"><button class="chip" data-v="4">4 weeks</button><button class="chip on" data-v="12">3 months</button><button class="chip" data-v="26">6 months</button></div><button class="btn" data-toast="demo"><i data-icon="download"></i>Report</button></div>
+    </div>
+
+    <section class="card verdict rv">
+      <div id="score"></div>
+      <div style="flex:1;min-width:300px">
+        <span class="pill warm">ONE THING TO FIX</span>
+        <h2 style="font-size:30px;margin:12px 0 8px">Your processor is slowly getting hotter. Everything else is stable.</h2>
+        <p class="mu">Up 7 °C in 3 months at the same load. It still has room, so no panic. Cleaning the cooler usually fixes this; if not, replace the thermal paste.</p>
+      </div>
+      <img class="buddy" src="assets/img/max-male-worried.svg" width="130" alt="Buddy, a bit worried">
+    </section>
+
+    <div class="grid" id="parts"></div>
+
+    <div class="grid">
+      <section class="card s8 rv">
+        <div class="head"><div><h2>Heat story</h2><p class="mu">Average temperature while playing, with the things you changed</p></div>
+          <div class="chips" data-pick id="part"><button class="chip on" data-v="cpu">Processor</button><button class="chip" data-v="gpu">Graphics</button><button class="chip" data-v="ssd">Storage</button></div></div>
+        <div id="story"></div>
+        <div class="row wrap"><button class="btn sm" data-open="event"><i data-icon="plus"></i>I changed something</button><span class="small mu">Cleaned, new paste, new driver, moved the PC… I compare before and after.</span></div>
+      </section>
+      <section class="card s4 rv" style="--d:.1s">
+        <div class="head"><h2>What to do</h2><span class="pill" id="left">3 left</span></div>
+        <div class="steps">
+          <div class="step"><button class="tick" aria-label="Mark done"><i data-icon="check"></i></button><div><h3>Blow out the cooler and filters</h3><p class="small mu">10 minutes · free</p></div><span class="pill good">Easy</span></div>
+          <div class="step"><button class="tick" aria-label="Mark done"><i data-icon="check"></i></button><div><h3>Check every fan spins</h3><p class="small mu">2 minutes · free</p></div><span class="pill good">Easy</span></div>
+          <div class="step"><button class="tick" aria-label="Mark done"><i data-icon="check"></i></button><div><h3>Replace thermal paste</h3><p class="small mu">30 minutes · only if still hot</p></div><span class="pill warm">Medium</span></div>
+        </div>
+        <p class="small mu">After you tick one, I watch your next 5 sessions and tell you if it worked.</p>
+      </section>
+
+      <section class="card s5 rv">
+        <h2>It worked last time</h2>
+        <p class="mu small">Graphics card, around "Cleaned dust filters" on 12 Nov</p>
+        <div class="vs"><span>Before</span><div class="meter"><i style="width:84%;background:var(--warm)"></i></div><b>76°</b></div>
+        <div class="vs"><span>After</span><div class="meter"><i style="width:77%"></i></div><b>70°</b></div>
+        <div class="row"><span class="num" style="font-size:52px;color:var(--good)">−6°</span><span class="mu">and slowdowns went from 5 a week to none</span></div>
+      </section>
+      <section class="card s7 rv" style="--d:.1s">
+        <h2>Which games heat it most</h2>
+        <div id="games" class="col" style="gap:14px"></div>
+      </section>
+
+      <section class="card s12 rv" id="away">
+        <div class="head"><div><h2>While you were away</h2><p class="mu">Light checks every 30 seconds when no game runs. Nothing leaves this PC.</p></div><div class="row"><span class="small mu">Keep watching</span><button class="sw" role="switch" aria-checked="true" aria-label="Keep watching while idle"></button></div></div>
+        <div id="idle"></div>
+        <table class="table"><thead><tr><th>When</th><th>What I noticed</th><th>Type</th><th></th></tr></thead><tbody>
+          <tr><td class="mu">Today 03:10</td><td><b>chrome</b> kept your processor at 52% for 14 minutes</td><td><span class="pill warm">Processor</span></td><td><button class="btn sm" data-toast="demo">Ignore chrome</button></td></tr>
+          <tr><td class="mu">Yesterday 14:22</td><td><b>WallpaperEngine</b> used 38% of the graphics card with the screen off</td><td><span class="pill warm">Graphics</span></td><td><button class="btn sm" data-toast="demo">Dismiss</button></td></tr>
+          <tr><td class="mu">Sunday</td><td>PC slept for 7 h 12 m. Nothing woke it.</td><td><span class="pill cyan">Sleep</span></td><td></td></tr>
+        </tbody></table>
+      </section>
+
+      <section class="card s12 rv"><h2>Days you played, last 6 months</h2><div id="map" style="overflow-x:auto"></div></section>
+    </div>
+  </div>
+</main>
+<div class="veilbg" id="event"><div class="modal" role="dialog" aria-label="Log a change">
+  <h2>What did you change?</h2>
+  <div class="chips" data-pick><button class="chip on">Cleaned dust</button><button class="chip">New thermal paste</button><button class="chip">New driver</button><button class="chip">New part</button><button class="chip">Moved the PC</button></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn volt" data-close data-toast="demo">Save, then compare</button></div>
+</div></div>
+<script src="assets/app.js"></script>
+<script>
+shell('health');
+const parts = [
+  ['Processor', 'cpu', 71, '▲ 7° in 3 months', 'warm', [64, 64, 65, 64, 66, 66, 67, 68, 69, 69, 70, 71], 'var(--violet)', 'chip'],
+  ['Graphics card', 'gpu', 69, '▼ 6° since cleaning', 'good', [70, 71, 72, 73, 74, 76, 77, 76, 70, 69, 70, 69], 'var(--warm)', 'layers'],
+  ['Storage', 'ssd', 43, 'Stable', 'good', wave(12, 43, 1.2, 4), 'var(--cyan)', 'folder'],
+  ['Memory', 'ram', 61, 'Stable · 61% peak', 'good', wave(12, 60, 3, 6), 'var(--good)', 'ram']
+];
+$('#parts').innerHTML = parts.map((p, i) => `<button class="card lift part s3 rv" style="--d:${i * 70}ms;text-align:left" data-part="${p[1]}"><div class="row between" style="width:100%"><span class="eyebrow">${p[0]}</span>${ic(p[7])}</div><div class="num">${p[2]}${p[1] === 'ram' ? '%' : '°'}</div><span class="pill ${p[4]}" style="width:max-content">${p[3]}</span><div id="s-${p[1]}" style="width:100%"></div></button>`).join('');
+parts.forEach(p => chart('#s-' + p[1], { data: p[5], color: p[6], mini: true, h: 46 }));
+ring('#score', { value: 82, color: 'var(--warm)', size: 170, width: 14, center: '<div class="num" style="font-size:48px">82</div><div class="eyebrow">health</div>' });
+
+const S = {
+  cpu: { data: [64, 64, 65, 64, 66, 66, 67, 68, 69, 69, 70, 71], color: 'var(--violet)', limit: 80, marks: [{ i: 5, t: 'Moved desk' }] },
+  gpu: { data: [70, 71, 72, 73, 74, 76, 77, 76, 70, 69, 70, 69], color: 'var(--warm)', limit: 83, marks: [{ i: 8, t: 'Cleaned dust' }, { i: 10, t: 'Driver' }] },
+  ssd: { data: wave(12, 43, 1.2, 4), color: 'var(--cyan)', limit: 65, marks: [] }
+};
+chart('#story', { ...S.cpu, unit: '°', h: 300, labels: ['15 Sep', '13 Oct', '10 Nov', '7 Dec'] });
+const choose = v => { $('#story')._set(S[v] || S.cpu); $$('#part .chip').forEach(c => c.classList.toggle('on', c.dataset.v === v)); };
+$('#part').addEventListener('pick', e => choose(e.detail));
+$$('[data-part]').forEach(b => b.addEventListener('click', () => { if (S[b.dataset.part]) { choose(b.dataset.part); $('#story').scrollIntoView({ block: 'center' }); } }));
+$('#range').addEventListener('pick', e => { const n = +e.detail === 4 ? 8 : +e.detail === 26 ? 26 : 12; $('#story')._set({ data: wave(n, 67, 1.2, 2, 6).map(Math.round), marks: [] }); });
+$$('.tick').forEach(t => t.onclick = () => { t.closest('.step').classList.toggle('done'); const n = 3 - $$('.step.done').length; $('#left').textContent = n ? n + ' left' : 'All done'; if (t.closest('.step.done')) toast('saved'); });
+$('#games').innerHTML = [['rdr2', 76, 'var(--warm)'], ['r6', 71, 'var(--good)'], ['fc25', 64, 'var(--good)'], ['hoi4', 58, 'var(--good)']]
+  .map(([k, t, c]) => `<a class="vs" href="game.html?g=${k}"><span class="row" style="gap:10px"><img src="${art(k, 'square')}" width="34" height="34" style="border-radius:9px" alt=""><b>${GAMES[k].short}</b></span><div class="meter"><i style="width:${t}%;background:${c}"></i></div><b>${t}°</b></a>`).join('');
+chart('#idle', { data: wave(96, 43, 2, 3).map((v, i) => i > 22 && i < 30 ? v + 24 : v), color: 'var(--violet)', unit: '°', h: 170, marks: [{ i: 22, t: 'chrome' }], labels: ['00:00', '06:00', '12:00', '18:00', 'now'] });
+heatmap('#map', 52);
+boot();
+</script>
+</body>
+</html>

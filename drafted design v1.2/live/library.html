@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamer Buddy · Library</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.watch{flex-direction:row;align-items:center;flex-wrap:wrap;gap:16px;padding:16px 20px}
+.card.watch{flex-direction:row}
+.scan{position:relative;width:44px;height:44px;border-radius:50%;border:2px solid var(--line2);flex:none}
+.scan::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--volt);animation:spin 2.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:24px}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
+.meta b{font:600 16px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell{transition:opacity .25s,transform .35s var(--ease)}
+.cell.gone{display:none}
+.noart>img{object-position:62% 50%}
+.noart .t{position:absolute;left:16px;right:16px;bottom:18px;color:#fff;font:700 26px/1.05 var(--disp);text-shadow:0 2px 10px #000}
+.drop{border:2px dashed var(--line2);border-radius:var(--r);padding:26px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;transition:border-color .25s,transform .35s var(--ease)}
+.drop:hover{border-color:var(--volt);transform:translateY(-3px)}
+</style>
+</head>
+<body>
+<main>
+  <div class="page">
+    <div class="pagehead">
+      <div><h1>Library</h1><p>6 games · 429 hours · new installs are added on their own</p></div>
+      <div class="row"><a class="btn" href="welcome.html"><i data-icon="search"></i>Find my games</a><button class="btn volt" data-toast="demo"><i data-icon="plus"></i>Add game</button></div>
+    </div>
+
+    <section class="card watch rv">
+      <span class="scan"></span>
+      <div style="flex:1;min-width:280px"><h3>Watching your launchers</h3><p class="mu small">Install a game anywhere below and it shows up here by itself, with its art and your hours.</p></div>
+      <div class="row wrap"><span class="pill good">Steam</span><span class="pill good">Epic</span><span class="pill good">EA app</span><span class="pill good">Ubisoft</span><span class="pill good">Riot</span><span class="pill">GOG · not installed</span></div>
+      <button class="sw" role="switch" aria-checked="true" aria-label="Add new games automatically"></button>
+    </section>
+
+    <div class="row between wrap">
+      <div class="chips" data-pick id="filter"><button class="chip on" data-v="all">All</button><button class="chip" data-v="fav">Favourites</button><button class="chip" data-v="recent">This week</button><button class="chip" data-v="hot">Runs hot</button><button class="chip" data-v="new">Never played</button></div>
+      <div class="chips" data-pick><button class="chip on">Last played</button><button class="chip">Most hours</button><button class="chip">A to Z</button></div>
+    </div>
+
+    <div class="wall" id="wall"></div>
+
+    <button class="drop" data-toast="demo"><i data-icon="folder"></i><span style="text-align:left"><b style="font:600 17px var(--disp)">Drop a game file or shortcut here</b><br><span class="mu small">For games that live outside a launcher. One drop, no forms.</span></span></button>
+  </div>
+</main>
+<script src="assets/app.js"></script>
+<script>
+shell('library');
+const tags = { fc25: 'fav recent', rdr2: 'fav recent hot', r6: 'recent', hoi4: '' };
+const cell = (inner, name, sub, pill, t) => `<div class="cell rv" data-t="${t}">${inner}<div class="meta"><b>${name}</b><span class="pill ${pill[0]}">${pill[1]}</span></div><div class="small mu">${sub}</div></div>`;
+const pills = { fc25: ['good', 'Cool'], rdr2: ['warm', 'Warm'], r6: ['good', 'Cool'], hoi4: ['good', 'Cool'] };
+const blank = (n, img) => `<a class="poster noart" href="game.html?g=fc25" aria-label="${n}"><img src="assets/img/${img}.svg" alt=""><span class="t">${n}</span><span class="veil"></span><span class="go"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></a>`;
+$('#wall').innerHTML = Object.keys(GAMES).map((k, i) => cell(poster(k, i === 1 ? '<span class="badge pill volt">NEW</span>' : ''), GAMES[k].name, `${GAMES[k].hours} · ${GAMES[k].launcher}`, pills[k], 'all ' + tags[k]).replace('class="cell rv"', `class="cell rv" style="--d:${i * 70}ms"`)).join('')
+  + cell(blank('Launcher 911', 'banner-default'), 'Launcher 911', 'Added by you · no art found', ['', 'New'], 'all new')
+  + cell(blank('DS4 Test', 'banner-alt'), 'DS4 Test', 'Added by you · no art found', ['', 'New'], 'all new');
+$('#filter').addEventListener('pick', e => $$('.cell').forEach(c => { const show = c.dataset.t.split(' ').includes(e.detail); c.classList.toggle('gone', !show); if (show) { c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); } }));
+boot();
+setTimeout(() => toast('found'), 1600);
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamer Buddy · In game</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.screen{position:relative;aspect-ratio:16/9;border-radius:24px;overflow:hidden;border:1px solid var(--line2);color:#fff;background:#000}
+.screen>img{width:100%;height:100%;object-fit:cover;animation:drift 24s ease-in-out infinite alternate}
+.hud{position:absolute;left:20px;top:20px;padding:14px 18px;border-radius:14px;background:rgba(6,8,14,.55);font:700 16px/1.55 var(--disp);text-shadow:0 1px 3px #000;display:grid;grid-template-columns:auto auto;column-gap:22px}
+.hud span:nth-child(odd){opacity:.75}
+.island{position:absolute;left:50%;top:18px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:8px 18px 8px 10px;border-radius:99px;background:rgba(8,10,16,.9);border:1px solid rgba(255,255,255,.14);animation:drop .6s var(--ease) both;animation-delay:.5s}
+@keyframes drop{from{opacity:0;transform:translate(-50%,-30px) scale(.8)}}
+.tray{width:300px;padding:8px}
+.tray button{display:flex;justify-content:space-between;align-items:center;width:100%;height:44px;padding:0 12px;border-radius:11px;font:600 14px var(--disp);transition:background .15s}
+.tray button:hover{background:var(--raise)}
+</style>
+</head>
+<body>
+<main>
+  <div class="page">
+    <div class="pagehead"><div><h1>In game</h1><p>What you see while playing. Small, quiet, and never steals focus.</p></div>
+      <div class="row wrap"><button class="btn" data-toast="hot"><i data-icon="temp"></i>Heat alert</button><button class="btn" data-toast="timer"><i data-icon="clock"></i>Timer done</button><button class="btn" data-toast="water"><i data-icon="heart"></i>Water</button><button class="btn" data-toast="found"><i data-icon="plus"></i>New game found</button></div></div>
+
+    <div class="screen rv">
+      <img src="assets/art/rdr2-hero.webp" alt="A game running">
+      <div class="hud"><span>FPS</span><span><span data-live="74" data-j="3">74</span></span><span>GPU</span><span><span data-live="73" data-j="2">73</span>° 98%</span><span>CPU</span><span><span data-live="66" data-j="2">66</span>° 51%</span><span>RAM</span><span>11.2 GB</span><span>Time</span><span id="clock">00:42:10</span></div>
+      <div class="island"><img class="buddy" src="assets/img/max-male-watching.svg" width="38" alt=""><span style="font:600 14px var(--disp)">Red Dead Redemption 2 · tracking</span><span class="dot"></span></div>
+      <span class="pill glass" style="position:absolute;right:18px;bottom:16px">Ctrl + Shift + H hides the numbers</span>
+    </div>
+
+    <div class="grid">
+      <section class="card s4 rv"><h2>Tray menu</h2>
+        <div class="menu open tray" style="position:static"><button data-toast="demo"><span>Open Gamer Buddy</span><span class="mu small">Ctrl Shift G</span></button><button data-toast="demo"><span>Play FC 25</span><span class="mu small">last played</span></button><button data-toast="demo"><span>Show stats</span><span class="pill good">On</span></button><button data-toast="demo"><span>Quiet for 1 hour</span></button><button data-toast="demo"><span style="color:var(--hot)">Quit</span></button></div>
+      </section>
+      <section class="card s8 rv" style="--d:.1s"><h2>After you quit a game</h2>
+        <div class="row" style="gap:18px;flex-wrap:wrap"><img src="assets/art/fc25-square.webp" width="96" height="96" style="border-radius:20px" alt=""><div style="flex:1;min-width:260px"><span class="eyebrow">Session saved</span><h3 style="font-size:22px;margin:6px 0">1 h 12 m · 143 FPS · never above 64°</h3><p class="mu small">Want to leave yourself a note for next time?</p><input class="field" placeholder="Where was I? e.g. career mode, semi-final next" style="margin-top:10px"></div></div>
+        <div class="row"><a class="btn volt" href="session.html">Open report</a><button class="btn" data-toast="saved">Save note</button></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="assets/app.js"></script>
+<script>
+shell('moments');
+$$('.rail .nav').forEach(n => n.classList.toggle('on', n.getAttribute('href') === 'moments.html'));
+let t = 2530;
+setInterval(() => { t++; $('#clock').textContent = new Date(t * 1000).toISOString().slice(11, 19); }, 1000);
+boot();
+setTimeout(() => toast('timer'), 1400);
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Welcome</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; color: var(--text); }
+.art { position: relative; overflow: hidden; min-height: 320px; }
+.art img.photo { width: 100%; height: 100%; object-fit: cover; position: absolute; animation: ken 16s ease-in-out infinite alternate; } @keyframes ken { to { transform: scale(1.1); } }
+.art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,6,12,.92), rgba(5,6,12,.15) 60%); }
+.art div { position: absolute; z-index: 2; left: 40px; right: 40px; bottom: 40px; color: #fff; } .art h2 { font-size: 40px; max-width: 520px; }
+.form { display: flex; align-items: center; justify-content: center; padding: 40px; }
+.step { display: none; width: min(460px,100%); flex-direction: column; gap: 18px; } .step.on { display: flex; animation: in .45s var(--ease); } @keyframes in { from { opacity: 0; transform: translateX(30px); } }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pick button { border: 2px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 700; transition: transform .3s var(--ease), border-color .2s; }
+.pick button:hover { transform: translateY(-5px); } .pick button[aria-pressed="true"] { border-color: var(--volt-text); background: var(--surface-2); }
+.pick img { width: 112px; height: 112px; }
+.dots { display: flex; gap: 8px; } .dots i { height: 6px; flex: 1; border-radius: 4px; background: var(--surface-2); transition: background .3s; } .dots i.on { background: var(--volt-text); }
+@media (max-width: 900px) { body { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-shell="none">
+<script src="assets/app.js"></script>
+<div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="art"><img class="photo" src="assets/photos/purple-rig.webp" alt="A gaming PC glowing purple on a desk"><div><span class="eyebrow">Gamer Buddy</span><h2>Know your PC is fine, and play.</h2></div></div>
+<main class="form" id="main" style="margin:0;min-height:0">
+  <div style="width:min(460px,100%)">
+    <div class="dots" aria-hidden="true" style="margin-bottom:26px"><i class="on"></i><i></i><i></i></div>
+    <section class="step on"><h1>Hi, what do I call you?</h1><input class="field" placeholder="Your name or nickname" aria-label="Your name" style="min-height:56px;font-size:17px">
+      <div class="pick" role="group" aria-label="Pick your buddy" id="pick"><button type="button" data-b="max-male" aria-pressed="true"><img src="assets/buddy/max-male-cheering.svg" alt="">Blue buddy</button><button type="button" data-b="mia-female" aria-pressed="false"><img src="assets/buddy/mia-female-cheering.svg" alt="">Pink buddy</button></div>
+      <button class="btn primary" type="button" data-next style="min-height:56px">Continue</button></section>
+    <section class="step"><h1>One permission, once</h1><p class="muted">To count frames and read your processor, Windows needs you to say yes one time. Nothing is injected into your games and nothing leaves this PC.</p>
+      <button class="btn primary" type="button" data-next style="min-height:56px" data-icon="shield">Allow and continue</button><button class="btn ghost" type="button" data-next>Skip. I will not see FPS.</button></section>
+    <section class="step"><h1>Bring your games</h1><p class="muted">I found games from Steam, Epic, Ubisoft and Riot already on this PC.</p>
+      <a class="btn primary" href="find-games.html" style="min-height:56px" data-icon="search">Show me what you found</a><a class="btn ghost" href="index.html">I will do it later</a></section>
+  </div>
+</main>
+<script>
+const steps = [...document.querySelectorAll('.step')], dots = [...document.querySelectorAll('.dots i')];
+let at = 0;
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-next]')) { at = Math.min(steps.length - 1, at + 1); steps.forEach((s, i) => s.classList.toggle('on', i === at)); dots.forEach((d, i) => d.classList.toggle('on', i <= at)); }
+  const p = e.target.closest('[data-b]');
+  if (p) { document.querySelectorAll('[data-b]').forEach((b) => b.setAttribute('aria-pressed', b === p)); GB.store.set('buddy', p.dataset.b); }
+});
+</script>
+</body>
+</html>

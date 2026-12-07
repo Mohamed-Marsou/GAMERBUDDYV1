@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamer Buddy · Session report</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.strip{height:300px;display:flex;align-items:flex-end;padding:0 40px 28px;gap:24px;flex-wrap:wrap}
+.line{position:relative;height:56px;border-radius:14px;background:var(--raise)}
+.pin{position:absolute;top:8px;width:40px;height:40px;margin-left:-20px;border-radius:13px;display:grid;place-items:center;background:var(--solid);border:2px solid var(--line2);transition:transform .25s var(--ease),border-color .2s}
+.pin:hover{transform:translateY(-6px) scale(1.12);border-color:var(--volt)}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero strip">
+    <img class="art" src="assets/art/fc25-hero.webp" alt="">
+    <div style="flex:1;min-width:320px">
+      <a class="btn onart sm" href="game.html?g=fc25#sessions"><i data-icon="back"></i>FC 25</a>
+      <h1 style="margin-top:18px">Clean run. 1 h 12 m, no slowdowns.</h1>
+      <div class="row wrap" style="margin-top:10px"><span class="pill glass">Today 21:10 to 22:22</span><span class="pill glass">EA SPORTS FC 25</span><span class="pill good">Session score 94</span></div>
+    </div>
+    <img class="buddy" src="assets/img/max-male-cheering.svg" width="140" alt="Buddy, cheering">
+  </section>
+
+  <div class="page" style="padding-top:28px">
+    <div class="grid">
+      <div class="card stat s3 lift"><span class="eyebrow">Average FPS</span><div class="num" data-count="143">0</div><span class="pill good" style="width:max-content">+4 vs your usual</span></div>
+      <div class="card stat s3 lift"><span class="eyebrow">1% low</span><div class="num" data-count="111">0</div><span class="mu small">3 short stutters</span></div>
+      <div class="card stat s3 lift"><span class="eyebrow">Graphics peak</span><div class="num"><span data-count="64">0</span><small>°C</small></div><span class="mu small">average 61°</span></div>
+      <div class="card stat s3 lift"><span class="eyebrow">Processor peak</span><div class="num"><span data-count="71">0</span><small>°C</small></div><span class="pill warm" style="width:max-content">+5 vs September</span></div>
+
+      <section class="card s12 rv">
+        <div class="head"><div><h2>Frames per second</h2><p class="mu">Move over the line to read any moment</p></div><span class="pill volt">3 markers</span></div>
+        <div id="fps"></div>
+        <div class="line" aria-label="Moments in this session">
+          <button class="pin" style="left:14%" title="21:20 water break taken" data-toast="water"><i data-icon="check"></i></button>
+          <button class="pin" style="left:41%" title="21:40 you marked: stutter on corner kick" data-toast="demo"><i data-icon="warn"></i></button>
+          <button class="pin" style="left:83%" title="22:10 timer finished" data-toast="timer"><i data-icon="clock"></i></button>
+        </div>
+      </section>
+
+      <section class="card s6 rv"><h2>Graphics temperature</h2><div id="gpu"></div></section>
+      <section class="card s6 rv" style="--d:.08s"><h2>Processor temperature</h2><div id="cpu"></div></section>
+      <section class="card s4 rv"><h2>Graphics load</h2><div id="load"></div></section>
+      <section class="card s4 rv" style="--d:.08s"><h2>Memory used</h2><div id="ram"></div></section>
+      <section class="card s4 rv" style="--d:.16s"><h2>Fan speed</h2><div id="fan"></div></section>
+    </div>
+  </div>
+</main>
+<script src="assets/app.js"></script>
+<script>
+shell('library', { onArt: true });
+const t = ['21:10', '21:28', '21:46', '22:04', '22:22'];
+chart('#fps', { data: wave(110, 143, 8, 1).map((v, i) => [18, 45, 46, 88].includes(i) ? v - 28 : v), color: 'var(--data)', unit: ' FPS', h: 300, labels: t });
+chart('#gpu', { data: wave(60, 60, 2, 2, 3), color: 'var(--warm)', limit: 83, unit: '°', h: 200, labels: t });
+chart('#cpu', { data: wave(60, 64, 3, 3, 4), color: 'var(--violet)', limit: 80, unit: '°', h: 200, labels: t });
+chart('#load', { data: wave(60, 88, 6, 4).map(v => Math.min(100, v)), color: 'var(--cyan)', unit: '%', h: 160 });
+chart('#ram', { data: wave(60, 9, .4, 5, 1.6), color: 'var(--good)', unit: ' GB', h: 160 });
+chart('#fan', { data: wave(60, 1580, 120, 6), color: 'var(--mu)', unit: ' rpm', h: 160 });
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Settings</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.layout { display: grid; grid-template-columns: 220px minmax(0,1fr); gap: 28px; align-items: start; }
+.index { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 4px; }
+.index a { display: flex; gap: 12px; align-items: center; min-height: 46px; padding: 0 14px; border-radius: 12px; color: var(--muted); font-weight: 600; transition: background .2s, color .2s, transform .2s var(--ease); }
+.index a:hover { background: var(--surface-2); color: var(--text); transform: translateX(4px); }
+.index a[aria-current="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 3px 0 0 var(--volt-text); }
+section.card { scroll-margin-top: 96px; }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.themes button { border: 2px solid var(--line); border-radius: 14px; padding: 10px; text-align: left; font-weight: 600; transition: transform .25s var(--ease), border-color .2s; }
+.themes button:hover { transform: translateY(-3px); }
+.themes button[aria-pressed="true"] { border-color: var(--volt-text); }
+.themes i { display: block; height: 62px; border-radius: 9px; margin-bottom: 8px; }
+.limit { display: grid; grid-template-columns: 150px minmax(0,1fr) 70px; gap: 16px; align-items: center; min-height: 52px; border-top: 1px solid var(--line); }
+.check { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.check .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #10170a; background: var(--ok); }
+.check.bad .dot { background: var(--heat); }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .index { display: none; } }
+</style>
+</head>
+<body data-page="gear" data-title="Settings">
+<script src="assets/app.js"></script>
+<main id="main"><div class="wrap">
+  <h1>Settings</h1>
+  <div class="layout">
+    <nav class="index" aria-label="Settings sections" id="index">
+      <a href="#fps" data-icon="fps">FPS and sensors</a><a href="#look" data-icon="sun">Appearance</a><a href="#bg" data-icon="shield">Background</a><a href="#limits" data-icon="thermo">Safe limits</a><a href="#care" data-icon="heart">Breaks</a><a href="#data" data-icon="folder">Your data</a>
+    </nav>
+    <div class="col" style="gap:20px">
+      <section class="card" id="fps">
+        <div class="cardhead"><h2>FPS and sensors</h2><span class="pill heat" id="fpsPill">1 step left</span></div>
+        <p class="muted">Three things decide whether every number shows. Fix them once.</p>
+        <div class="check"><span class="dot">✓</span><div><b>Graphics card sensors</b><br><span class="muted small">Temperature, load, fan and video memory</span></div><span class="pill ok">Working</span></div>
+        <div class="check bad" id="adm"><span class="dot">!</span><div><b>Frame counter (FPS)</b><br><span class="muted small">Windows only allows this with administrator rights</span></div><button class="btn primary" type="button" id="fix">Fix FPS</button></div>
+        <div class="check bad"><span class="dot">!</span><div><b>Processor temperature</b><br><span class="muted small">Needs the free PawnIO driver from its own site</span></div><button class="btn" type="button" onclick="GB.toast({title:'Opens pawnio.eu',text:'Install it, then restart Gamer Buddy.'})">Get it</button></div>
+      </section>
+
+      <section class="card" id="look">
+        <div class="cardhead"><h2>Appearance</h2></div>
+        <div class="themes" role="group" aria-label="Theme" id="themes">
+          <button type="button" data-t="dark"><i style="background:linear-gradient(135deg,#07080d 50%,#c8ff3e)"></i>Dark</button>
+          <button type="button" data-t="light"><i style="background:linear-gradient(135deg,#eef0f7 50%,#5638d6)"></i>Light</button>
+          <button type="button" data-t="system"><i style="background:linear-gradient(135deg,#07080d 50%,#eef0f7 50%)"></i>Follow Windows</button>
+        </div>
+        <div class="line" style="margin-top:12px"><span><b>Animations</b><br><span class="muted small">Always off when Windows asks for reduced motion</span></span><button type="button" class="switch" role="switch" aria-checked="true" id="anim" aria-label="Animations"></button></div>
+      </section>
+
+      <section class="card" id="bg">
+        <div class="cardhead"><h2>Background</h2></div>
+        <div class="line"><span><b>Keep running when I close the window</b><br><span class="muted small">Only Quit in the tray menu stops it</span></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Keep running"></button></div>
+        <div class="line"><span><b>Watch while I am away</b><br><span class="muted small">Tells you if a program wastes your PC</span></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Watch while away"></button></div>
+        <div class="line"><span><b>Look for new games</b><br><span class="muted small">Checks your launchers once a day and offers to add them</span></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Look for new games"></button></div>
+        <div class="line"><span><b>Start with Windows</b></span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Start with Windows"></button></div>
+      </section>
+
+      <section class="card" id="limits"><div class="cardhead"><h2>Safe limits</h2><button class="btn sm" type="button" id="auto">Reset to automatic</button></div><p class="muted small" style="margin-bottom:8px">I warn you when a part stays above its limit for 10 seconds.</p><div id="limitRows"></div></section>
+
+      <section class="card" id="care"><div class="cardhead"><h2>Breaks</h2></div>
+        <div class="line"><span>Drink water, every 30 min</span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Water"></button></div>
+        <div class="line"><span>Take a walk, every 90 min</span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Walk"></button></div>
+        <div class="line"><span>Rest your eyes, every 20 min</span><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Eyes"></button></div></section>
+
+      <section class="card" id="data"><div class="cardhead"><h2>Your data</h2><span class="pill ok">Stays on this PC</span></div>
+        <div class="row"><button class="btn" type="button" data-icon="download">Back up</button><button class="btn" type="button" data-icon="upload">Restore</button><button class="btn" type="button">Send feedback file</button><button class="btn danger-text" type="button" onclick="document.getElementById('del').showModal()">Delete history</button></div></section>
+    </div>
+  </div>
+</div></main>
+<dialog id="del" aria-labelledby="dt"><h2 id="dt">Delete all history?</h2><p class="muted" style="margin:8px 0">Every session and graph is removed. This cannot be undone.</p><form method="dialog" class="row" style="justify-content:flex-end"><button class="btn primary">Keep my history</button><button class="btn danger-text">Delete</button></form></dialog>
+<script>
+const $ = (id) => document.getElementById(id);
+$('fix').onclick = () => { $('adm').classList.remove('bad'); $('adm').querySelector('.dot').textContent = '✓'; $('fix').outerHTML = '<span class="pill ok">Working</span>'; $('fpsPill').textContent = 'CPU temperature left'; GB.toast({ title: 'FPS is on', text: 'Windows asked once. Gamer Buddy now starts with these rights.', mood: 'cheering' }); };
+const mark = () => $('themes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === GB.store.get('theme', 'dark')));
+$('themes').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; GB.store.set('theme', t === 'system' ? 'dark' : t); document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t; mark(); };
+mark();
+$('anim').setAttribute('aria-checked', !GB.store.get('still', false));
+$('anim').addEventListener('click', () => setTimeout(() => { const on = $('anim').getAttribute('aria-checked') === 'true'; GB.store.set('still', !on); document.documentElement.classList.toggle('still', !on); }));
+const LIMITS = [['Graphics card', 83, '°'], ['Processor', 80, '°'], ['Drive', 65, '°'], ['Motherboard', 75, '°'], ['Memory', 90, '%']];
+const drawLimits = () => { $('limitRows').innerHTML = LIMITS.map(([n, v, u], i) => `<label class="limit"><b>${n}</b><input type="range" min="50" max="100" value="${v}" data-i="${i}" data-u="${u}"><output class="num">${v}${u}</output></label>`).join(''); };
+drawLimits();
+$('limitRows').oninput = (e) => (e.target.nextElementSibling.textContent = e.target.value + e.target.dataset.u);
+$('auto').onclick = drawLimits;
+const links = [...$('index').querySelectorAll('a')];
+const spy = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && links.forEach((a) => a.setAttribute('aria-current', a.hash === '#' + e.target.id))), { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('section.card').forEach((s) => spy.observe(s));
+links[0].setAttribute('aria-current', 'true');
+</script>
+</body>
+</html>

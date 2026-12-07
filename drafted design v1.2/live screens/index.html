@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Home</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.stage { position: relative; height: 100vh; min-height: 660px; overflow: hidden; isolation: isolate; color: #fff; --text: #fff; --muted: #c3c8de; --line: rgba(255,255,255,.12); --line-2: rgba(255,255,255,.26); --glass: rgba(9,11,19,.62); --surface-2: rgba(255,255,255,.09); --volt-text: #c8ff3e; --ok: #43eba4; --heat: #ffa63d; --cyan: #45dcff; --violet: #b0a2ff; }
+.bg { position: absolute; inset: 0; z-index: -3; background: #07080d; }
+.bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; opacity: 0; transform: scale(1.08); transition: opacity .8s var(--ease), transform 7s linear; }
+.bg img.on { opacity: 1; transform: scale(1); }
+.stage::before { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg, rgba(5,6,12,.95) 0%, rgba(5,6,12,.72) 36%, rgba(5,6,12,.12) 68%, rgba(5,6,12,.45) 100%), linear-gradient(0deg, rgba(5,6,12,.96) 0%, rgba(5,6,12,.6) 24%, transparent 52%, rgba(5,6,12,.5) 100%); }
+.inner { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr) auto; gap: 20px 32px; padding: 88px 32px 22px; }
+.hero { align-self: end; display: flex; flex-direction: column; gap: 18px; max-width: 640px; }
+.hero > * { animation: up .7s var(--ease) both; }
+.hero.swap > * { animation-name: up2; }
+.hero > :nth-child(2) { animation-delay: .06s; } .hero > :nth-child(3) { animation-delay: .12s; } .hero > :nth-child(4) { animation-delay: .18s; }
+@keyframes up { from { opacity: 0; transform: translateY(26px); } } @keyframes up2 { from { opacity: 0; transform: translateY(26px); } }
+.title-link { display: block; width: fit-content; border-radius: 12px; transition: transform .3s var(--ease); }
+.title-link:hover { transform: scale(1.04); }
+.title-link img { max-height: 150px; max-width: min(430px, 100%); filter: drop-shadow(0 10px 26px rgba(0,0,0,.7)); }
+.facts { display: flex; flex-wrap: wrap; gap: 26px; }
+.facts div { display: flex; flex-direction: column; gap: 5px; }
+.facts .num { font-size: 28px; }
+.actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.side { align-self: end; display: flex; flex-direction: column; gap: 14px; animation: up .8s .15s var(--ease) both; }
+.say { display: flex; gap: 14px; align-items: flex-start; }
+.say img { width: 76px; height: 76px; animation: bob 3.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+.vitals { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; justify-items: center; }
+.vitals figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.rail-games { grid-column: 1 / -1; display: flex; gap: 14px; overflow-x: auto; padding: 8px 4px 6px; scrollbar-width: none; align-items: flex-end; }
+.tile { position: relative; flex: 0 0 236px; height: 112px; border-radius: 16px; overflow: hidden; border: 2px solid transparent; transition: transform .3s var(--ease), border-color .2s; }
+.tile img { width: 100%; height: 100%; object-fit: cover; object-position: 65% 25%; transition: transform .6s var(--ease); }
+.tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 20%, rgba(5,6,12,.92)); }
+.tile span { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 9px; display: flex; flex-direction: column; font: 600 14px var(--display); line-height: 1.25; }
+.tile small { font: 500 11.5px var(--body); color: #c3c8de; }
+.tile:hover, .tile:focus-visible, .tile.on { transform: translateY(-8px); border-color: var(--volt); }
+.tile:hover img { transform: scale(1.1); }
+.tile.add { display: grid; place-items: center; border: 2px dashed var(--line-2); background: var(--glass); flex-basis: 170px; text-align: center; font: 600 13px var(--display); }
+.tile.add::after { display: none; }
+.more { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.under { padding: 28px 32px 0; }
+.advice { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; border-color: color-mix(in srgb, var(--heat) 45%, transparent); }
+.spark-card .num { font-size: 34px; }
+@media (max-width: 1100px) { .inner { grid-template-columns: 1fr; } .side { display: none; } }
+@media (max-height: 760px) { .title-link img { max-height: 100px; } .facts .num { font-size: 22px; } .tile { height: 92px; } .say img { width: 56px; height: 56px; } }
+</style>
+</head>
+<body data-page="home" data-title="">
+<script src="assets/app.js"></script>
+<main class="bleed" id="main">
+  <section class="stage" aria-label="Continue playing">
+    <div class="bg" id="bg" aria-hidden="true"></div>
+    <div class="inner">
+      <div class="hero" id="hero">
+        <span class="eyebrow" id="kicker">Continue playing</span>
+        <a class="title-link" id="titleLink" href="#"><img id="titleLogo" alt=""></a>
+        <div class="facts">
+          <div><span class="eyebrow">Played</span><span class="num" id="fHours"></span></div>
+          <div><span class="eyebrow">Avg FPS</span><span class="num volt" id="fFps"></span></div>
+          <div><span class="eyebrow">GPU peak</span><span class="num" id="fGpu"></span></div>
+          <div><span class="eyebrow">Last played</span><span class="num" id="fLast"></span></div>
+        </div>
+        <div class="actions">
+          <button class="play" type="button" id="playBtn" data-icon="play">Play</button>
+          <span class="pill ok" id="note" style="min-height:40px;font-size:13px"></span>
+        </div>
+      </div>
+
+      <aside class="side" aria-label="Your PC right now">
+        <div class="card glass">
+          <div class="say">
+            <img id="buddyImg" alt="Your buddy, cheering">
+            <div class="col" style="gap:6px">
+              <span class="eyebrow">Your buddy</span>
+              <p style="font:600 17px/1.4 var(--display)">Nice week, Mohamed. Your PC stayed cool in 11 of 12 sessions.</p>
+            </div>
+          </div>
+        </div>
+        <a class="card glass lift" href="health.html" style="display:block">
+          <div class="cardhead"><h3>Your PC right now</h3><span class="pill ok">All good</span></div>
+          <div class="vitals">
+            <figure><div id="rGpu"></div>GPU</figure>
+            <figure><div id="rCpu"></div>CPU</figure>
+            <figure><div id="rRam"></div>Memory</figure>
+          </div>
+        </a>
+      </aside>
+
+      <nav class="rail-games" aria-label="Your games" id="tiles"></nav>
+    </div>
+  </section>
+
+  <div class="under">
+    <div class="wrap">
+      <section class="card advice reveal spot">
+        <span class="heat" data-icon="thermo" style="display:flex"></span>
+        <div style="flex:1 1 380px">
+          <h2>Your processor runs 9° hotter than in September</h2>
+          <p class="muted">Same games, same settings. The usual cause after a year or more is dried thermal paste or a dusty cooler.</p>
+        </div>
+        <a class="btn primary" href="health.html">See the 3-month trend</a>
+        <button class="btn" type="button" onclick="GB.toast({title:'Reminder set',text:'I will ask again after your next 5 sessions.'})">Remind me later</button>
+      </section>
+
+      <div class="grid">
+        <article class="card c3 reveal spot spark-card"><div class="cardhead"><span class="eyebrow">Graphics card</span><span class="pill ok">Stable</span></div><span class="num"><span data-count="64">0</span>°</span><p class="muted small">average while playing, 30 days</p><div id="s1"></div></article>
+        <article class="card c3 reveal spot spark-card"><div class="cardhead"><span class="eyebrow">Processor</span><span class="pill heat">Rising</span></div><span class="num heat"><span data-count="73">0</span>°</span><p class="muted small">up from 64° in September</p><div id="s2"></div></article>
+        <article class="card c3 reveal spot spark-card"><div class="cardhead"><span class="eyebrow">Frames per second</span><span class="pill ok">Smooth</span></div><span class="num"><span data-count="132">0</span></span><p class="muted small">average across your games</p><div id="s3"></div></article>
+        <article class="card c3 reveal spot spark-card"><div class="cardhead"><span class="eyebrow">Memory peak</span><span class="pill cyan">14 / 16 GB</span></div><span class="num"><span data-count="11.8">0</span></span><p class="muted small">GB typical while playing</p><div id="s4"></div></article>
+
+        <article class="card c8 reveal"><div class="cardhead"><h2>This week</h2><div class="row"><span class="num" style="font-size:26px">14 h 20 m</span><span class="pill ok">▲ 2.1 h</span></div></div><div id="week"></div></article>
+        <article class="card c4 reveal">
+          <div class="cardhead"><h2>New on this PC</h2><span class="pill violet">3 found</span></div>
+          <p class="muted small" style="margin-bottom:12px">I check your launchers in the background. Add them in one click.</p>
+          <div class="line"><span>Isonzo</span><span class="pill cyan">Epic</span></div>
+          <div class="line"><span>Valorant</span><span class="pill cyan">Riot</span></div>
+          <div class="line"><span>Far Cry 6</span><span class="pill cyan">Ubisoft</span></div>
+          <div class="row" style="margin-top:14px"><button class="btn primary" type="button" onclick="GB.toast({title:'3 games added',text:'Isonzo, Valorant and Far Cry 6 are in your library.',mood:'cheering'});this.closest('article').querySelector('.pill').textContent='Added'">Add all 3</button><a class="btn ghost" href="find-games.html">Review</a></div>
+        </article>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const bg = $('bg'), tiles = $('tiles');
+let current = null;
+GB.GAMES.forEach((g, i) => {
+  bg.insertAdjacentHTML('beforeend', `<img data-g="${g.id}" src="${GB.art(g.id, 'hero')}" alt="" ${i ? 'loading="lazy"' : ''}>`);
+  tiles.insertAdjacentHTML('beforeend', `<a class="tile" data-g="${g.id}" href="${GB.gameUrl(g.id)}" aria-label="${g.name}, ${g.hours} hours. Open game page"><img src="${GB.art(g.id, 'hero')}" alt=""><span>${g.name}<small>${g.hours} h · ${g.last}</small></span></a>`);
+});
+tiles.insertAdjacentHTML('beforeend', `<a class="tile add" href="find-games.html"><span style="position:static">+ Find my games<small style="display:block">3 new found</small></span></a>`);
+function show(id) {
+  if (current === id) return;
+  current = id;
+  const g = GB.GAMES.find((x) => x.id === id);
+  bg.querySelectorAll('img').forEach((im) => im.classList.toggle('on', im.dataset.g === id));
+  tiles.querySelectorAll('.tile').forEach((t) => t.classList.toggle('on', t.dataset.g === id));
+  $('kicker').textContent = id === 'rdr' ? 'Continue playing' : g.genre;
+  $('titleLogo').src = GB.art(id, 'logo'); $('titleLogo').alt = g.name;
+  $('titleLink').href = GB.gameUrl(id); $('titleLink').setAttribute('aria-label', 'Open ' + g.name);
+  $('fHours').textContent = g.hours + ' h'; $('fFps').textContent = g.fps; $('fGpu').textContent = g.gpu + '°'; $('fLast').textContent = g.last.split(',')[0];
+  $('note').textContent = g.note; $('playBtn').dataset.play = id;
+  const h = $('hero'); h.classList.toggle('swap');
+}
+let timer;
+tiles.querySelectorAll('.tile[data-g]').forEach((t) => {
+  t.addEventListener('pointerenter', () => { clearTimeout(timer); timer = setTimeout(() => show(t.dataset.g), 140); });
+  t.addEventListener('focus', () => show(t.dataset.g));
+});
+show('rdr');
+$('buddyImg').src = `assets/buddy/${GB.buddy}-cheering.svg`;
+GB.ring($('rGpu'), { value: 46, max: 90, color: 'var(--ok)', size: 92, width: 8, main: '46°', sub: 'cool' });
+GB.ring($('rCpu'), { value: 52, max: 90, color: 'var(--cyan)', size: 92, width: 8, main: '52°', sub: 'cool' });
+GB.ring($('rRam'), { value: 38, color: 'var(--violet)', size: 92, width: 8, main: '38%', sub: '6 GB' });
+addEventListener('load', () => {
+  GB.line($('s1'), { height: 70, axis: false, unit: '°', series: [{ name: 'GPU', values: GB.gen(30, 64, 2, 2), color: 'var(--ok)' }] });
+  GB.line($('s2'), { height: 70, axis: false, unit: '°', series: [{ name: 'CPU', values: GB.gen(30, 66, 1.6, 5, 9), color: 'var(--heat)' }] });
+  GB.line($('s3'), { height: 70, axis: false, series: [{ name: 'FPS', values: GB.gen(30, 132, 8, 7), color: 'var(--cyan)' }] });
+  GB.line($('s4'), { height: 70, axis: false, unit: ' GB', series: [{ name: 'Memory', values: GB.gen(30, 11.6, .6, 4), color: 'var(--violet)' }] });
+  GB.bars($('week'), { values: [1.2, 0.4, 2.6, 1.1, 2.2, 4.1, 2.7], labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], unit: ' h', height: 230 });
+});
+</script>
+</body>
+</html>

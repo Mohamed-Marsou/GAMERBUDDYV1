@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamer Buddy · Shortcuts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.kb { display: flex; flex-direction: column; gap: 7px; padding: 22px; overflow-x: auto; }
+.kr { display: flex; gap: 7px; min-width: 760px; }
+.k { flex: 1; height: 52px; border-radius: 10px; display: grid; place-items: center; font: 600 13px var(--display); background: var(--surface-2); border: 1px solid var(--line); border-bottom-width: 4px; color: var(--muted); transition: transform .12s, background .2s, color .2s; }
+.k.w15 { flex: 1.5; } .k.w2 { flex: 2.2; } .k.sp { flex: 6.5; }
+.k.lit { background: var(--volt); color: var(--volt-ink); border-color: transparent; transform: translateY(-4px); box-shadow: 0 10px 26px -8px var(--volt); }
+.k.down { transform: translateY(2px); background: var(--violet); color: #fff; }
+.sc { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; gap: 14px; align-items: center; padding: 14px 12px; border-top: 1px solid var(--line); border-radius: 12px; transition: background .2s; }
+.sc:hover, .sc:focus-within { background: var(--surface-2); }
+.sc.off .keys { opacity: .4; }
+@media (max-width: 720px) { .sc { grid-template-columns: 1fr auto; } }
+</style>
+</head>
+<body data-page="keys" data-title="Shortcuts">
+<script src="assets/app.js"></script>
+<main id="main"><div class="wrap">
+  <div class="pagehead"><div><h1>Never leave your game</h1><p>Point at a shortcut to see it on the keyboard, or press it now to try it.</p></div>
+    <div class="row"><button class="btn" type="button" id="off">Turn all off</button><button class="btn primary" type="button" id="on">Turn all on</button></div></div>
+  <section class="card kb" aria-hidden="true" id="kb"></section>
+  <div class="grid">
+    <section class="card c8"><h2 style="margin-bottom:6px">While you play</h2><div id="global"></div></section>
+    <aside class="c4 col" style="gap:20px">
+      <div class="card"><h2 style="margin-bottom:6px">Inside the app</h2>
+        <div class="line"><span>Search anything</span><span><kbd>Ctrl</kbd> <kbd>K</kbd></span></div>
+        <div class="line"><span>Jump between pages</span><span><kbd>Ctrl</kbd> <kbd>1–5</kbd></span></div>
+        <div class="line"><span>Close a menu or dialog</span><kbd>Esc</kbd></div></div>
+      <div class="card"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><img id="tip" width="72" height="72" alt=""><div><h3>Tip from your buddy</h3><p class="muted small">If a game uses the same keys, change them here. I tell you when another program already owns a shortcut.</p></div></div></div>
+    </aside>
+  </div>
+</div></main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('tip').src = `assets/buddy/${GB.buddy}-watching.svg`;
+const ROWS = [['Esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'Back'], ['Tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'], ['Caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'Enter'], ['Shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'Shift'], ['Ctrl', 'Win', 'Alt', 'Space', 'Alt', 'Fn', 'Ctrl']];
+$('kb').innerHTML = ROWS.map((r) => `<div class="kr">${r.map((k) => `<span class="k ${['Shift', 'Enter', 'Caps'].includes(k) ? 'w2' : ['Ctrl', 'Tab', 'Back'].includes(k) ? 'w15' : k === 'Space' ? 'sp' : ''}" data-key="${k.toUpperCase()}">${k}</span>`).join('')}</div>`).join('');
+const SC = [['H', 'Show or hide the stats', 'The numbers over your game'], ['O', 'Dismiss the newest pop-up', 'Without taking focus from the game'], ['M', 'Mute alerts', 'Until your next session'], ['R', 'Pause reminders', 'Water, walk and eye breaks'], ['T', 'Start or stop the timer', 'Uses this game’s length'], ['K', 'Mark this moment', 'Shows on the session graph'], ['G', 'Open or hide Gamer Buddy', 'Back to the tray with the same keys']];
+$('global').innerHTML = SC.map(([k, n, d]) => `<div class="sc" data-k="${k}"><div><b>${n}</b><br><span class="muted small">${d}</span></div><span class="keys"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>${k}</kbd></span><button class="btn sm" type="button" data-change="${n}">Change</button><button type="button" class="switch" role="switch" aria-checked="true" aria-label="${n}"></button></div>`).join('');
+const light = (k, on) => document.querySelectorAll('[data-key]').forEach((el) => el.classList.toggle('lit', on && ['CTRL', 'SHIFT', k].includes(el.dataset.key)));
+$('global').querySelectorAll('.sc').forEach((row) => { ['pointerenter', 'focusin'].forEach((e) => row.addEventListener(e, () => light(row.dataset.k, true))); ['pointerleave', 'focusout'].forEach((e) => row.addEventListener(e, () => light(row.dataset.k, false))); });
+$('global').addEventListener('click', (e) => { const s = e.target.closest('.switch'); if (s) setTimeout(() => s.closest('.sc').classList.toggle('off', s.getAttribute('aria-checked') !== 'true')); const c = e.target.closest('[data-change]'); if (c) GB.toast({ title: 'Press the new keys', text: `In the app the next keys you press become "${c.dataset.change}".` }); });
+const all = (v) => document.querySelectorAll('#global .switch').forEach((s) => { s.setAttribute('aria-checked', v); s.closest('.sc').classList.toggle('off', !v); });
+$('on').onclick = () => all(true); $('off').onclick = () => all(false);
+const name = (e) => (e.key === ' ' ? 'SPACE' : e.key === 'Control' ? 'CTRL' : e.key === 'Escape' ? 'ESC' : e.code.startsWith('Key') ? e.code.slice(3) : e.key.toUpperCase());
+addEventListener('keydown', (e) => {
+  document.querySelectorAll(`[data-key="${CSS.escape(name(e))}"]`).forEach((k) => k.classList.add('down'));
+  if (e.ctrlKey && e.shiftKey && e.code.startsWith('Key')) { const row = document.querySelector(`.sc[data-k="${e.code.slice(3)}"]`); if (row && !row.classList.contains('off')) { e.preventDefault(); GB.toast({ title: row.querySelector('b').textContent, text: 'That shortcut works.', mood: 'cheering', time: 2500 }); } }
+});
+addEventListener('keyup', (e) => document.querySelectorAll(`[data-key="${CSS.escape(name(e))}"]`).forEach((k) => k.classList.remove('down')));
+</script>
+</body>
+</html>
