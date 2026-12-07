@@ -1,6 +1,6 @@
 # Code changes for v1.2 (waiting for design feedback)
 
-Open `live/index.html` first. The PNGs beside this file are stills of the same screens.
+Open `live/index.html` first. `live/screenshots` has stills of the same screens.
 
 ## Fix first (found in your own app data and log, 7 Dec 2026)
 - **FPS never worked on your PC.** `errors.log`: "Access Denied (Administrator rights required to start ETW)". 0 of 3,782 readings have FPS. The app runs from the normal start-up key, without rights.
