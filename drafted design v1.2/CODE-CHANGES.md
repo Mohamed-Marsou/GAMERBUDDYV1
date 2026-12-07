@@ -5,9 +5,10 @@ Open `live/index.html` first. `live/screenshots` has stills of the same screens.
 ## Fix first (found in your own app data and log, 7 Dec 2026)
 - **FPS never worked on your PC.** `errors.log`: "Access Denied (Administrator rights required to start ETW)". 0 of 3,782 readings have FPS. The app runs from the normal start-up key, without rights.
 - **No processor temperature either.** 0 of 3,781 readings have it (needs rights and the PawnIO driver). Without it the "your CPU is getting hotter" advice cannot work.
-- **Blurry pictures.** Your 4 games only have the 460x215 store thumbnail. The old lookup cache returns the earlier result without the new details, so the 3840x1240 banner is never downloaded.
+- **Blurry pictures.** Your 4 games only have the 460x215 store thumbnail. The old lookup cache returns the earlier result without the new details, so the 3840x1240 banner is never downloaded. Home also draws the thumbnail even when a banner exists.
+- **Two games are never tracked.** Red Dead Redemption 2 is saved as `Launcher.exe` and Hearts of Iron IV as `dowser.exe`: these are launchers, so the real game process is not followed. Import must pick the game exe (or learn the child process on first play).
 - **Timer display freezes.** `TimerBox` re-adds the same text element on each tick; the log shows "already the logical child of another element", and a timer that throws stops.
-- **Past sessions can be dated in the future** ("today 20:00 + hours") and were added several times, which inflates FC 25's hours.
+- **Past sessions can be dated in the future** ("today 20:00 + hours") and were added several times, which inflates FC 25's hours. Replace with one "hours already played" number per game, kept out of graphs and streaks.
 - **Library buttons and text get cut off** ("Open pa", the "Move in with one click" line).
 
 ## FPS plan (to agree)
@@ -17,6 +18,8 @@ Open `live/index.html` first. `live/screenshots` has stills of the same screens.
 
 ## Pictures
 - Use Steam's `library_hero_2x.jpg` (3840x1240), `library_600x900_2x.jpg` and `logo.png`. Checked live for your 4 games.
+- Ask `api.steampowered.com/IStoreBrowseService/GetItems/v1` (no key, `include_assets`) for the real file paths: newer games use hashed folders that the fixed addresses miss. Base address: `https://shared.akamai.steamstatic.com/store_item_assets/`.
+- Clear the old lookup cache once on upgrade.
 - Games with no art get the original Gamer Buddy banner; "..." menu: upload, replace, back to default.
 
 ## Screens to build (match the prototype)
