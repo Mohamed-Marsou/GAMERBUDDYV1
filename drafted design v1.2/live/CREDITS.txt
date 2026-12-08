@@ -1,9 +1,0 @@
-Game art (assets/art): hero, cover and logo pictures of EA SPORTS FC 25, Red Dead Redemption 2,
-Tom Clancy's Rainbow Six Siege and Hearts of Iron IV belong to their publishers. They were taken from
-Steam's public store servers, converted to WebP, and are used only to preview this design on your PC.
-They are placeholders, are not licensed for redistribution and must not be shipped or published.
-The app itself fetches each player's own game art at run time.
-
-assets/img/banner-default.svg and banner-alt.svg: original artwork made for this project.
-assets/img/max-male-*.svg: this project's buddy character.
-Fonts: Bahnschrift and Segoe UI, already installed with Windows.

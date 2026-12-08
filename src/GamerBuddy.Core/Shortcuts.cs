@@ -24,9 +24,9 @@ public static class Shortcuts
         new("k", "Mark this moment", "Drops a marker on the session, for example \"stutter here\".", "Ctrl+Shift+K", ShortcutScope.Global),
         new("g", "Open or hide Gamer Buddy", "Brings the app forward, or back to the tray.", "Ctrl+Shift+G", ShortcutScope.Global),
         new("esc", "Close menus and dialogs", "Closes the open dialog, or goes back one step.", "Esc", ShortcutScope.App),
-        new("nav", "Jump between pages", "1 Home, 2 Library, 3 Health, 4 Shortcuts, 5 Settings.", "Ctrl+1-5", ShortcutScope.App, true),
-        new("find", "Search your library", "Puts the cursor in the search box.", "/", ShortcutScope.App),
-        new("help", "Show the shortcuts page", "From anywhere inside the app.", "Shift+/", ShortcutScope.App),
+        new("nav", "Jump between pages", "1 Home, 2 Library, 3 Health, 4 Recap, 5 Keys, 6 Settings.", "Ctrl+1-6", ShortcutScope.App, true),
+        new("find", "Search games and actions", "Opens the search box from any screen.", "Ctrl+K", ShortcutScope.App),
+        new("help", "Show this page", "From anywhere inside the app.", "Shift+/", ShortcutScope.App),
     ];
 
     public static ShortcutDef Get(string id) => All.First(d => d.Id == id);

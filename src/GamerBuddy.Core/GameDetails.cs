@@ -28,6 +28,9 @@ public sealed class GameDetails
     public string Poster { get; set; } = "";
     public string Logo { get; set; } = "";
     public List<string> Shots { get; set; } = [];
+    /// <summary>Which picture rules saved these files. Older ones are fetched again, in higher resolution.</summary>
+    public int ArtVersion { get; set; }
+    public const int CurrentArt = 2;
 
     public bool HasAnything => About.Length > 0 || Short.Length > 0 || Developer.Length > 0 || Hero.Length > 0 || Poster.Length > 0 || Shots.Count > 0;
 

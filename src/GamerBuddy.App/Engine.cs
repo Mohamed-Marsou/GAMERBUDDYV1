@@ -17,9 +17,9 @@ public sealed class Engine : IDisposable
     private ReminderClock _reminders = new();
     private Process? _process;
     private Session? _session;
-    private DateTime _lastSeen, _lastSaved, _lastTick;
+    private DateTime _lastSeen, _lastSaved, _lastTick, _lastSampled;
     private double _fpsSum, _lowSum, _idle;
-    private int _fpsCount, _lowCount, _tick;
+    private int _fpsCount, _lowCount;
     private bool _busy;
 
     public Game? Current { get; private set; }
@@ -29,7 +29,7 @@ public sealed class Engine : IDisposable
     public TimeSpan Played => _session == null ? TimeSpan.Zero : TimeSpan.FromSeconds(Math.Max(0, (DateTime.UtcNow - _session.StartUtc).TotalSeconds - _idle));
     public Sensors Sensors => _sensors;
     public FpsMeter Fps => _fps;
-    /// <summary>Set by the window when the hardware readings are being shown.</summary>
+    /// <summary>Set while the window is open, so live readings are shown.</summary>
     public bool Watching { get; set; }
     /// <summary>The session countdown. It only runs while a game does.</summary>
     public SessionTimer Timer { get; } = new();
@@ -37,7 +37,6 @@ public sealed class Engine : IDisposable
     /// <summary>Alerts are still recorded but no pop-up is shown. Cleared when the next game starts.</summary>
     public bool MuteAlerts { get; set; }
     public bool RemindersPaused { get; set; }
-    public bool Away { get; private set; }
 
     public event Action<Game>? Started;
     public event Action<Session>? Stopped;
@@ -45,14 +44,11 @@ public sealed class Engine : IDisposable
     public event Action<Alert>? Raised;
     public event Action<Reminder>? Remind;
     public event Action? TimerFinished;
-    /// <summary>A program or part that wastes resources while nobody is using the PC.</summary>
-    public event Action<Finding>? Suspicious;
 
     private readonly IdleWatch _watch = new();
     private DateTime _lastIdleRead;
     private Dictionary<int, TimeSpan> _cpuTimes = [];
     private DateTime _cpuTimesAt;
-    public Sample? IdleLatest { get; private set; }
 
     public Engine(Store store, Func<Settings> settings)
     {
@@ -65,7 +61,12 @@ public sealed class Engine : IDisposable
     {
         try { _store.PruneSamples(DateTime.UtcNow.AddDays(-90)); } catch (Exception e) { App.Log(e); }
         _timer.Start();
+        // A game may already be running: look now rather than at the first tick.
+        _ = Tick();
     }
+
+    /// <summary>The running process of a game, or null when it is not running.</summary>
+    public Process? RunningProcess(Game game) => game.Id == Current?.Id && _process != null ? _process : FindRunning([game])?.Process;
 
     private async Task Tick()
     {
@@ -76,7 +77,7 @@ public sealed class Engine : IDisposable
             var now = DateTime.UtcNow;
             var dt = _lastTick == default ? 1 : Math.Min(5, (now - _lastTick).TotalSeconds);
             // A long gap means the PC slept. The session ends when it went to sleep.
-            if (_lastTick != default && GamerBuddy.Core.Away.Slept(_lastTick, now) && Current != null)
+            if (_lastTick != default && Away.Slept(_lastTick, now) && Current != null)
             {
                 _lastSeen = _lastTick;
                 End();
@@ -93,10 +94,8 @@ public sealed class Engine : IDisposable
 
             if (Current != null)
             {
-                var gpu = Latest.GpuLoad;
-                var idleSeconds = GamerBuddy.Core.Away.IdleSeconds(Native.IdleTime(), dt, gpu);
+                var idleSeconds = Away.IdleSeconds(Native.IdleTime(), dt, Latest.GpuLoad);
                 _idle += idleSeconds;
-                Away = idleSeconds > 0;
                 if (Timer.Tick(dt - idleSeconds, true)) TimerFinished?.Invoke();
             }
 
@@ -108,10 +107,13 @@ public sealed class Engine : IDisposable
                 if (Current != null) Record(Latest);
                 Updated?.Invoke(Latest);
             }
-            else if (_settings().IdleWatch) await IdleTick(now);
-            else if (_sensors.IsOpen) _sensors.Close();
+            // Quiet-time watching also runs while the window is open: the player may have left it that way.
+            if (Current == null && _settings().IdleWatch) await IdleTick(now);
+            else if (Current == null && !Watching && _sensors.IsOpen) _sensors.Close();
 
-            _timer.Interval = TimeSpan.FromSeconds(Current != null || Watching ? 1 : 3);
+            // Eco: while a game runs, read every 2 seconds instead of every second.
+            var eco = Current != null && _settings().EcoMode;
+            _timer.Interval = TimeSpan.FromSeconds(Current != null || Watching ? eco ? 2 : 1 : 3);
         }
         catch (Exception e) { App.Log(e); }
         finally { _busy = false; }
@@ -130,16 +132,12 @@ public sealed class Engine : IDisposable
             var s = _sensors.Read();
             return (s, ProcessUse(now));
         });
-        IdleLatest = sample;
         _store.AddIdleSample(sample);
         var away = Native.IdleTime() >= TimeSpan.FromMinutes(5);
         var ignored = _settings().IgnoredPrograms.ToHashSet(StringComparer.OrdinalIgnoreCase);
         ignored.Add("GamerBuddy");
         foreach (var s in _watch.Feed(procs, sample.GpuLoad, sample.CpuTemp, away, Current != null, ignored, now))
-        {
-            var id = _store.AddFinding(now, s.Kind, s.Title, s.Detail, s.Process);
-            Suspicious?.Invoke(new Finding(id, now, s.Kind, s.Title, s.Detail, s.Process, true));
-        }
+            _store.AddFinding(now, s.Kind, s.Title, s.Detail, s.Process);
     }
 
     /// <summary>Processor share and memory per program since the last look.</summary>
@@ -170,23 +168,36 @@ public sealed class Engine : IDisposable
         return result;
     }
 
-    private static bool SameGame(Game game, Process p, string path) =>
-        game.ProcessName.Length > 0
-            ? string.Equals(p.ProcessName, game.ProcessName, StringComparison.OrdinalIgnoreCase)
-            : string.Equals(path, game.ExePath, StringComparison.OrdinalIgnoreCase);
-
     private static (Game Game, Process Process)? FindRunning(List<Game> games)
     {
         foreach (var game in games)
         {
-            var name = game.ProcessName.Length > 0 ? game.ProcessName : Path.GetFileNameWithoutExtension(game.ExePath);
+            var named = game.ProcessName.Length > 0;
+            var name = named ? game.ProcessName : Path.GetFileNameWithoutExtension(game.ExePath);
             foreach (var p in Process.GetProcessesByName(name))
             {
-                if (SameGame(game, p, game.ProcessName.Length > 0 ? "" : Native.ProcessPath(p.Id))) return (game, p);
+                // A launcher on its own is not the game; the program behind it is looked for below.
+                if (named || !Launchers.IsLauncherExe(game.ExePath) && string.Equals(Native.ProcessPath(p.Id), game.ExePath, StringComparison.OrdinalIgnoreCase)) return (game, p);
                 p.Dispose();
             }
         }
-        return null;
+        // Second look, by folder: the game behind a launcher, or a Steam game that runs as a different file.
+        var behind = games.Where(g => g.ProcessName.Length == 0 && (Launchers.IsLauncherExe(g.ExePath) || g.ExePath.Contains(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase))).ToList();
+        if (behind.Count == 0) return null;
+        (Game, Process)? found = null;
+        foreach (var p in Process.GetProcesses())
+        {
+            if (found == null)
+            {
+                var path = Native.ProcessPath(p.Id);
+                if (path.Length > 0 && behind.FirstOrDefault(g => Launchers.IsLauncherExe(g.ExePath)
+                        ? Launchers.BehindLauncher(g.ExePath, path)
+                        // Only a program with a window counts, so a background helper is not mistaken for the game.
+                        : Launchers.SameSteamGame(g.ExePath, path) && p.MainWindowHandle != IntPtr.Zero) is { } game) { found = (game, p); continue; }
+            }
+            p.Dispose();
+        }
+        return found;
     }
 
     private bool Alive()
@@ -216,17 +227,32 @@ public sealed class Engine : IDisposable
         var start = now;
         try { start = process.StartTime.ToUniversalTime(); } catch (Exception e) { App.Log(e); }
         _lastSeen = _lastSaved = now;
+        _lastSampled = default;
         _idle = 0;
         MuteAlerts = false;
-        _session = new Session(_store.StartSession(game.Id, start), game.Id, start, now, null, null, null, null, null);
+        // If Gamer Buddy was restarted while this game kept running, carry on with the same session.
+        _session = _store.Sessions(game.Id).FirstOrDefault(s => Math.Abs((s.StartUtc - start).TotalSeconds) < 2)
+            ?? new Session(_store.StartSession(game.Id, start), game.Id, start, now, null, null, null, null, null);
+        _idle = _session.IdleSeconds;
         _alerts = new AlertEngine();
         _reminders = new ReminderClock();
         _reminders.Due(now - start, _settings().Reminders); // do not fire reminders that were due before we saw the game
         _fpsSum = _lowSum = 0;
-        _fpsCount = _lowCount = _tick = 0;
+        _fpsCount = _lowCount = 0;
         _fps.Start(process.Id);
         if (TimerGameId != game.Id && !Timer.Armed) { Timer.Set(_settings().ProfileFor(game.Id).TimerMinutes); TimerGameId = game.Id; }
         Started?.Invoke(game);
+    }
+
+    /// <summary>Lets go of the running session without saving it: its game or its history was just deleted.</summary>
+    public void Forget()
+    {
+        if (Current == null) return;
+        Current = null;
+        _session = null;
+        _process = null;
+        _fps.Stop();
+        Stopped?.Invoke(new Session(0, 0, DateTime.UtcNow, DateTime.UtcNow, null, null, null, null, null));
     }
 
     /// <summary>Adds a marker to the running session.</summary>
@@ -253,7 +279,8 @@ public sealed class Engine : IDisposable
             MaxRam = Max(_session.MaxRam, s.RamUsed),
             IdleSeconds = _idle,
         };
-        if (_tick++ % 5 == 0) _store.AddSample(_session.Id, s);
+        // One saved reading every 5 seconds, whatever the read speed.
+        if (s.TimeUtc - _lastSampled >= TimeSpan.FromSeconds(4.5)) { _store.AddSample(_session.Id, s); _lastSampled = s.TimeUtc; }
         if ((DateTime.UtcNow - _lastSaved).TotalSeconds >= 15) { _store.UpdateSession(_session); _lastSaved = DateTime.UtcNow; }
 
         var profile = settings.ProfileFor(Current!.Id);
@@ -270,7 +297,7 @@ public sealed class Engine : IDisposable
             if (r.Notify && !MuteAlerts) Raised?.Invoke(r.Alert);
         }
         // Always advance the clock, so turning reminders on later does not fire old ones.
-        foreach (var reminder in _reminders.Due(Played, settings.Reminders))
+        foreach (var reminder in _reminders.Due(Played, settings.Reminders.Where(x => !x.Once)))
             if (profile.Reminders && !RemindersPaused) Remind?.Invoke(reminder);
     }
 
@@ -294,7 +321,6 @@ public sealed class Engine : IDisposable
         Current = null;
         _session = null;
         _process = null;
-        Away = false;
         _fps.Stop();
         if (!Watching) _sensors.Close();
         Stopped?.Invoke(session);

@@ -42,7 +42,7 @@ public sealed class Sensors : IDisposable
 
             double? Pick(Func<IHardware, bool> hardware, SensorType type, params string[] names)
             {
-                var found = all.Where(x => hardware(x.Hw) && x.S.SensorType == type && x.S.Value is > 0 or 0).ToList();
+                var found = all.Where(x => hardware(x.Hw) && x.S.SensorType == type && x.S.Value is > 0 or 0 && !(type == SensorType.Temperature && IsThreshold(x.S.Name))).ToList();
                 foreach (var n in names)
                 {
                     var hit = found.FirstOrDefault(x => x.S.Name.Contains(n, StringComparison.OrdinalIgnoreCase));
@@ -80,6 +80,9 @@ public sealed class Sensors : IDisposable
         }
     }
 
+    private static bool IsThreshold(string name) =>
+        new[] { "warning", "critical", "limit", "threshold", "resolution", "low ", "high " }.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase));
+
     private static void Collect(IHardware root, IHardware hw, List<(IHardware, ISensor)> into)
     {
         try { hw.Update(); } catch (Exception e) { App.Log(e); return; }
@@ -114,6 +117,8 @@ public sealed class FpsMeter : IDisposable
     private (double Wall, double Event) _lastSeen;
 
     public static bool Elevated => TraceEventSession.IsElevated() == true;
+    /// <summary>True when Windows refused the counter although the app has administrator rights.</summary>
+    public bool Refused { get; private set; }
     public FpsState State { get; private set; } = FpsState.Off;
     public string Detail { get; private set; } = "";
 
@@ -123,7 +128,8 @@ public sealed class FpsMeter : IDisposable
         FpsState.Receiving => "FPS is working.",
         FpsState.Starting => "Waiting for the first frames from the game.",
         FpsState.NoFrames => "The trace is running but the game sends no frames we can see. Try borderless or windowed mode, or a DirectX game.",
-        FpsState.NeedsRights => "FPS needs administrator rights. Use the button in Settings to restart as administrator, or install with \"Start with Windows\" so it starts with them.",
+        FpsState.NeedsRights when Refused => "Windows refused the frame counter, even with administrator rights. A security program on this PC may be blocking it.",
+        FpsState.NeedsRights => "FPS needs administrator rights. Use the button in Settings to restart as administrator, or install Gamer Buddy with its setup program.",
         FpsState.Error => "FPS could not start: " + Detail,
         _ => "FPS is waiting for a game.",
     };
@@ -156,12 +162,14 @@ public sealed class FpsMeter : IDisposable
                 }
             };
             _session = session;
+            Refused = false;
             new Thread(() => { try { session.Source.Process(); } catch (Exception e) { App.Log(e); } }) { IsBackground = true }.Start();
         }
         catch (Exception e) when (e is UnauthorizedAccessException || e.Message.Contains("denied", StringComparison.OrdinalIgnoreCase) || e.Message.Contains("elevat", StringComparison.OrdinalIgnoreCase))
         {
             App.Log(e);
             State = FpsState.NeedsRights;
+            Refused = Elevated;
             Stop(keepState: true);
         }
         catch (Exception e)
@@ -211,6 +219,15 @@ public static class Native
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int index, int value);
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr h, int command);
+
+    /// <summary>Restores a minimised window and puts it in front.</summary>
+    public static void BringForward(IntPtr window)
+    {
+        if (IsIconic(window)) ShowWindowAsync(window, 9);
+        SetForegroundWindow(window);
+    }
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput info);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);

@@ -15,5 +15,10 @@
     <ProjectReference Include="..\GamerBuddy.Core\GamerBuddy.Core.csproj" />
     <PackageReference Include="LibreHardwareMonitorLib" />
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The screens: plain files next to the program, copied on every build. -->
+    <None Include="ui\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

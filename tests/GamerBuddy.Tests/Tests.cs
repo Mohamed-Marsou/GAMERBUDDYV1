@@ -196,44 +196,30 @@ public class Tests
             var p = s.EditProfile(1);
             p.Alerts = false;
             p.Overlay = s.Overlay.Copy();
-            p.Overlay.Corner = Corner.BottomRight;
-            p.Overlay.FontSize = 30;
+            p.Overlay.PosX = 1;
+            p.Overlay.Size = 24;
             store.SaveSettings(s);
         }
         using (var store = new Store(dir))
         {
             var s = store.LoadSettings();
             Assert.False(s.ProfileFor(1).Alerts);
-            Assert.Equal(Corner.BottomRight, s.OverlayFor(1).Corner);
-            Assert.Equal(30, s.OverlayFor(1).FontSize);
-            Assert.Equal(Corner.TopLeft, s.OverlayFor(2).Corner);
-            Assert.Equal(18, s.Overlay.FontSize);
+            Assert.Equal(1, s.OverlayFor(1).PosX);
+            Assert.Equal(24, s.OverlayFor(1).Size);
+            Assert.Equal(0, s.OverlayFor(2).PosX);
+            Assert.Equal(16, s.Overlay.Size);
         }
         Directory.Delete(dir, true);
     }
 
     [Theory]
-    [InlineData(10, 20, Corner.TopLeft, 10, 20)]
-    [InlineData(1700, 20, Corner.TopRight, 20, 20)]
-    [InlineData(10, 960, Corner.BottomLeft, 10, 20)]
-    [InlineData(5000, 5000, Corner.BottomRight, 0, 0)]
-    public void Dragged_position_becomes_corner_and_distance(double left, double top, Corner corner, double x, double y)
+    [InlineData(0, 0, 14, 14)]
+    [InlineData(1, 1, 1706, 966)]
+    [InlineData(0.5, 0, 860, 14)]
+    [InlineData(7, -3, 1706, 14)]
+    public void Overlay_position_stays_on_the_screen(double x, double y, double left, double top)
     {
-        var r = Placement.From(left, top, 200, 100, 1920, 1080);
-        Assert.Equal((corner, x, y), (r.Corner, r.X, r.Y));
-        var back = Placement.ToPoint(r.Corner, r.X, r.Y, 200, 100, 1920, 1080);
-        Assert.InRange(back.Left, 0, 1720);
-        Assert.InRange(back.Top, 0, 980);
-    }
-
-    [Fact]
-    public void Update_is_offered_only_when_newer_and_https()
-    {
-        Assert.NotNull(Updates.Parse("""{"version":"1.2.0","url":"https://x.test/r"}""", new Version(1, 0, 0)));
-        Assert.Null(Updates.Parse("""{"version":"1.0.0","url":"https://x.test/r"}""", new Version(1, 0, 0)));
-        Assert.Null(Updates.Parse("""{"version":"2.0.0","url":"file:///c:/x.exe"}""", new Version(1, 0, 0)));
-        Assert.Null(Updates.Parse("not json", new Version(1, 0, 0)));
-        Assert.True(Updates.Due(null, T0));
-        Assert.False(Updates.Due(T0, T0.AddDays(10)));
+        var p = Placement.ToPoint(x, y, 200, 100, 1920, 1080);
+        Assert.Equal((left, top), (p.Left, p.Top));
     }
 }

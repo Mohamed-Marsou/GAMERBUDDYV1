@@ -8,7 +8,7 @@ namespace GamerBuddy.Tests;
 public class MascotTests
 {
     [Fact]
-    public void Female_profile_gets_the_girl_and_male_the_boy()
+    public void Female_profile_gets_Nova_and_male_Volt()
     {
         Assert.Equal(MascotGender.Female, MascotArt.GenderFor(Gender.Female));
         Assert.Equal(MascotGender.Male, MascotArt.GenderFor(Gender.Male));
@@ -17,24 +17,24 @@ public class MascotTests
     }
 
     [Fact]
-    public void Boy_is_blue_and_girl_is_pink_in_every_mood()
+    public void Each_core_has_its_own_colours_and_shape_in_every_mood()
     {
         foreach (var mood in Enum.GetValues<MascotMood>())
         {
-            var girl = MascotArt.Layers(MascotGender.Female, mood);
-            var boy = MascotArt.Layers(MascotGender.Male, mood);
-            Assert.Contains(girl, l => l.Fill == "#FF9EC8");
-            Assert.Contains(boy, l => l.Fill == "#3B82F6");
-            Assert.DoesNotContain(boy, l => l.Fill == "#FF9EC8");
-            Assert.All(girl.Concat(boy), l => Assert.False(string.IsNullOrWhiteSpace(l.Data)));
+            var nova = MascotArt.Layers(MascotGender.Female, mood);
+            var volt = MascotArt.Layers(MascotGender.Male, mood);
+            Assert.Equal("#FF7BC8", nova[0].Fill);
+            Assert.Equal("#C8FF3D", volt[0].Fill);
+            Assert.NotEqual(nova[0].Data, volt[0].Data);
+            Assert.All(nova.Concat(volt), l => Assert.False(string.IsNullOrWhiteSpace(l.Data) || l.Data.Contains("NaN")));
         }
     }
 
     [Fact]
-    public void Moods_change_the_face()
+    public void Moods_change_the_cut()
     {
-        var faces = Enum.GetValues<MascotMood>().Select(m => string.Join("|", MascotArt.Layers(MascotGender.Female, m).Select(l => l.Data))).Distinct().Count();
-        Assert.Equal(4, faces);
+        var cuts = Enum.GetValues<MascotMood>().Select(m => MascotArt.Layers(MascotGender.Female, m)[0].Data).Distinct().Count();
+        Assert.Equal(4, cuts);
         Assert.StartsWith("<svg", MascotArt.ToSvg(MascotGender.Male, MascotMood.Sleeping));
     }
 }

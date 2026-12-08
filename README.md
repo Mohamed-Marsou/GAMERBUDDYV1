@@ -1,55 +1,103 @@
-# Gamer Buddy
+# Gamer Buddy: the Windows app
 
 A small Windows app that watches your PC while you play and tells you, in plain words, if it is getting hotter over time.
 
-It lives in the tray, notices when one of your games starts, and keeps time, FPS and temperatures for every session. Everything stays on your computer.
+It lives in the tray, notices when one of your games starts, and keeps the time, FPS and temperatures of every session. Your history stays on your computer.
+
+> **Status: in progress.** Version 0.1.0, shared with a few friends for testing.
+>
+> **This repository is the desktop app.** The website (landing page and demo request) is a separate project.
+
+![Home screen](docs/screenshots/home.webp)
+
+## Screens
+
+| Library | Game page |
+|---|---|
+| ![Library](docs/screenshots/library.webp) | ![Game page](docs/screenshots/game.webp) |
+| **PC health** | **Session report** |
+| ![PC health](docs/screenshots/health.webp) | ![Session report](docs/screenshots/session.webp) |
+| **In-game numbers editor** | **Shortcuts** |
+| ![Overlay editor](docs/screenshots/overlay.webp) | ![Shortcuts](docs/screenshots/shortcuts.webp) |
+
+The pictures use made-up games and made-up history.
 
 ## What it does
 
-- **Library** that finds your games in Steam, Epic, GOG, Ubisoft Connect, the EA app, Xbox and the usual game folders on every drive, and brings your Steam and GOG hours played (Epic, Ubisoft and EA keep no hours on the PC)
-- **Game page** with a banner, box art, logo, facts, pictures and a "can your PC run it" check from Steam's store pages, kept on your PC. Games Steam does not know get a generic cover and banner you can replace with your own pictures. Adding a game by hand asks if it is new to you or how many hours you already played.
-- **Stats on screen** while you play: FPS, 1% low, temperatures, load, memory
-- **Heat alerts** that stay until you solve or ignore them, plus water, walk and eye reminders
-- **Session timer** per game, with a pop-up when time is up
-- **PC health**: heat trend per game, before and after (for example after cleaning your PC), slowdown detection, play calendar, per-part table, exportable report
-- **While you were away**: keeps reading temperatures and speeds when no game runs and tells you if a program keeps the PC busy. It can be turned off in Settings. A sleeping PC cannot be measured, so sleep and wake times are only logged.
-- **Shortcuts** you can switch off or rebind, with a quick tour
-- **Profile** with photo, cover, bio, extra details, badges and your buddy
-- **Buddy**: a pink girl for female profiles, a blue boy for male profiles, with four moods
-- **Background mode**: closing the window keeps the app running in the tray. Only Quit in the tray menu stops it. It can be switched off in Settings.
-- Dark and light themes, keyboard friendly, backup and restore
+- Notices a running game, even one started before the app
+- Records play time, FPS, graphics card and processor temperature, and memory
+- Shows see-through numbers over the game
+- Warns about heat, and shows how temperatures change over weeks
+- Finds games from the common launchers; you can also add one by picking its file or its folder
+- Session timer, break reminders, global shortcuts, monthly recap
 
-## Try it
+## Install
 
-Run `final/GamerBuddy/GamerBuddy.exe` (no installer yet). Windows may ask about the unknown publisher.
+1. Run `GamerBuddy-Setup-<version>.exe`.
+2. Windows may show "Windows protected your PC", because the setup is not signed yet. Choose **More info**, then **Run anyway**.
+3. Allow the administrator question and follow the screens.
 
-- FPS needs administrator rights. Settings has a button to restart as administrator.
-- Processor temperature also needs the free PawnIO driver (pawnio.eu).
-- The stats show over borderless or windowed games, not always over exclusive full screen.
+**Needs:** Windows 10 or 11, 64-bit.
 
-## Build it
+**Good to know**
+
+- The app runs as administrator, because Windows requires it for FPS and processor temperature.
+- Processor temperature also needs the free [PawnIO](https://pawnio.eu/) driver. Setup offers to download it.
+- Some security software blocks the Windows feature used to count frames. FPS then stays empty.
+- The in-game numbers show over borderless or windowed games, not always over exclusive full screen.
+
+## Run from source
 
 You need the .NET 10 SDK on Windows.
 
 ```powershell
-dotnet test tests/GamerBuddy.Tests
 dotnet run --project src/GamerBuddy.App
-dotnet publish src/GamerBuddy.App -c Release -r win-x64 --self-contained true -o final/GamerBuddy
 ```
-
-Handy switches:
 
 ```powershell
-GamerBuddy.exe --shots some-folder          # saves a picture of every page using sample data
-GamerBuddy.exe --export-mascot some-folder  # saves the buddy pictures and icon files
+dotnet test tests/GamerBuddy.Tests
 ```
 
-Set `GAMERBUDDY_DATA` to a folder to keep a test copy of the data away from the real one. The real data lives in `%LOCALAPPDATA%\GamerBuddy`.
+Set the `GAMERBUDDY_DATA` environment variable to a folder to keep test data away from your real data.
+
+## Build the setup file
+
+You also need [Inno Setup](https://jrsoftware.org/isinfo.php).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build-installer.ps1
+```
+
+It runs the tests, publishes the app and writes the setup file into `final/` (not stored in git).
+
+## Release an update
+
+The installed app asks this repository's GitHub releases once a day whether there is a newer version. That only works if the releases are public.
+
+1. Raise `<Version>` in `Directory.Build.props` and `Version` in `App.cs`.
+2. Build the setup file.
+3. Publish a GitHub release tagged `v<version>` with the setup file attached.
 
 ## Folders
 
-- `src/GamerBuddy.Core`: rules, database, trends, shortcuts, mascot art (tested)
-- `src/GamerBuddy.App`: window, pages, tray, sensors, FPS, game watching
-- `tests/GamerBuddy.Tests`: unit tests
-- `final design`: the design screens, the buddy pictures and pictures of the real app
-- `BUILD-README.md`: the plan, including the installer that is still to do
+| Folder | Contents |
+|---|---|
+| `src/GamerBuddy.App` | Tray, sensors, FPS, game watching, pop-ups |
+| `src/GamerBuddy.App/ui` | The screens (HTML, CSS, JavaScript, shown with WebView2) |
+| `src/GamerBuddy.Core` | Rules, database, trends, shortcuts, logo |
+| `tests` | Unit tests |
+| `installer` | Setup script and licence notices |
+| `docs` | Pictures for this page |
+
+**Built with:** C# on .NET 10, WPF, Microsoft Edge WebView2, SQLite.
+
+## Privacy
+
+No account and no tracking. The app goes online for two things: game names are sent to Steam's public store to find their art, and it asks GitHub whether there is an update.
+
+## Credits
+
+- Game art is fetched on each PC from Steam's public store, for that player's own library. It belongs to its publishers and is not part of this repository.
+- Logo and banner artwork: made for this project.
+- Fonts: Bahnschrift and Segoe UI, which come with Windows.
+- Libraries and their licences: [installer/NOTICES.txt](installer/NOTICES.txt).

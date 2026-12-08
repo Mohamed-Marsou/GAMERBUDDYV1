@@ -69,6 +69,53 @@ public static class Launchers
 
     public static IReadOnlyList<(string Folder, string Source)> Folders => KnownFolders;
 
+    private static readonly Regex LauncherName = new(@"(?i)^(.*launcher.*|dowser|launch|bootstrapper|start_protected_game)\.exe$", RegexOptions.Compiled);
+    private static readonly Regex HelperName = new(@"(?i)(crash|redist|setup|unins|installer|helper|updater|bootstrap|webhelper|cef|prereq|easyanticheat|battleye)", RegexOptions.Compiled);
+
+    /// <summary>A file that only starts the real game, for example Launcher.exe or Paradox's dowser.exe.</summary>
+    public static bool IsLauncherExe(string path) => LauncherName.IsMatch(Path.GetFileName(path));
+
+    /// <summary>True when a running program is the game behind a launcher: it lives in the launcher's folder and is not a helper.</summary>
+    public static bool BehindLauncher(string launcherExe, string running)
+    {
+        var folder = Path.GetDirectoryName(launcherExe);
+        // A drive root or a launcher's own folder would match far too much.
+        if (string.IsNullOrEmpty(folder) || Path.GetPathRoot(folder) == folder || Path.GetFileName(folder).Equals("Launcher", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!running.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+        var name = Path.GetFileName(running);
+        return !LauncherName.IsMatch(name) && !HelperName.IsMatch(name);
+    }
+
+    /// <summary>
+    /// True when a running program lives in the same Steam game folder as the saved file. Many games start through one
+    /// file and run as another (an anti-cheat or DirectX 11 copy, for example).
+    /// </summary>
+    public static bool SameSteamGame(string savedExe, string running)
+    {
+        var m = Regex.Match(savedExe, @"(?i)^(.*\\steamapps\\common\\[^\\]+\\)");
+        if (!m.Success || !running.StartsWith(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase)) return false;
+        var name = Path.GetFileName(running);
+        return !LauncherName.IsMatch(name) && !HelperName.IsMatch(name);
+    }
+
+    /// <summary>The launchers on this PC, for the "watching your launchers" row.</summary>
+    public static List<(string Name, bool Installed)> Installed()
+    {
+        var programs86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        bool Any(params string[] folders) => folders.Any(Directory.Exists);
+        return
+        [
+            ("Steam", SteamRoot() != null),
+            ("Epic", Any(Path.Combine(data, "Epic", "EpicGamesLauncher"))),
+            ("EA app", Any(Path.Combine(programs, "Electronic Arts"), Path.Combine(programs86, "Origin"))),
+            ("Ubisoft", Any(Path.Combine(programs86, "Ubisoft", "Ubisoft Game Launcher"))),
+            ("Riot", Any(Path.Combine(data, "Riot Games"))),
+            ("GOG", Any(Path.Combine(programs86, "GOG Galaxy"))),
+        ];
+    }
+
     /// <summary>Which launcher a path belongs to, going by the usual folder names.</summary>
     public static string SourceOf(string path)
     {

@@ -12,6 +12,8 @@ public sealed class GameProfile
     public bool CountFps { get; set; } = true;
     public int TimerMinutes { get; set; } = 60;
     public bool TimerSound { get; set; } = true;
+    /// <summary>Hours played before Gamer Buddy. They count in totals and stay out of graphs and streaks.</summary>
+    public double PastHours { get; set; }
     /// <summary>Null means: use the app's overlay look.</summary>
     public OverlaySettings? Overlay { get; set; }
 }
@@ -30,20 +32,12 @@ public static class GameSettings
     public static OverlaySettings Copy(this OverlaySettings o) => JsonSerializer.Deserialize<OverlaySettings>(JsonSerializer.Serialize(o))!;
 }
 
-/// <summary>Turns a position on screen into "nearest corner plus distance" and back.</summary>
+/// <summary>Turns a 0..1 position into screen coordinates, keeping a margin around the edges.</summary>
 public static class Placement
 {
-    public static (Corner Corner, double X, double Y) From(double left, double top, double width, double height, double screenWidth, double screenHeight)
-    {
-        var right = left + width / 2 > screenWidth / 2;
-        var bottom = top + height / 2 > screenHeight / 2;
-        var x = Math.Clamp(right ? screenWidth - left - width : left, 0, Math.Max(0, screenWidth - width));
-        var y = Math.Clamp(bottom ? screenHeight - top - height : top, 0, Math.Max(0, screenHeight - height));
-        var corner = bottom ? right ? Corner.BottomRight : Corner.BottomLeft : right ? Corner.TopRight : Corner.TopLeft;
-        return (corner, Math.Round(x), Math.Round(y));
-    }
+    public const double Margin = 14;
 
-    public static (double Left, double Top) ToPoint(Corner corner, double x, double y, double width, double height, double screenWidth, double screenHeight) =>
-        (corner is Corner.TopLeft or Corner.BottomLeft ? x : screenWidth - width - x,
-         corner is Corner.TopLeft or Corner.TopRight ? y : screenHeight - height - y);
+    public static (double Left, double Top) ToPoint(double posX, double posY, double width, double height, double screenWidth, double screenHeight) =>
+        (Margin + Math.Clamp(posX, 0, 1) * Math.Max(0, screenWidth - width - Margin * 2),
+         Margin + Math.Clamp(posY, 0, 1) * Math.Max(0, screenHeight - height - Margin * 2));
 }

@@ -6,118 +6,126 @@ namespace GamerBuddy.Core;
 public enum MascotGender { Female, Male }
 public enum MascotMood { Watching, Cheering, Worried, Sleeping }
 
-/// <summary>One shape of the mascot: SVG path data plus how to paint it.</summary>
-public sealed record MascotLayer(string Data, string? Fill, string? Stroke = null, double Width = 0, double Opacity = 1);
+/// <summary>One shape of the mark: SVG path data plus how to paint it. Fill2 makes a top-to-bottom gradient from Fill to Fill2.</summary>
+public sealed record MascotLayer(string Data, string? Fill, string? Stroke = null, double Width = 0, double Opacity = 1, string? Fill2 = null);
 
 /// <summary>
-/// The Gamer Buddy character. A girl (pink) for female profiles and a boy (blue) for male profiles,
-/// drawn in the same style. Pure data, so the app, the icon export and the tests share it.
+/// The Gamer Buddy mark, "the split core": one solid core cut clean in two by your PC's heartbeat.
+/// It is the logo and the buddy at once, and the shape of the cut says how your PC feels.
+/// Male profiles get the Volt core (an angular hexagon), female profiles the Nova core (a soft diamond).
+/// Pure data, so the app, the icon export, the web screens and the tests share it.
 /// </summary>
 public static class MascotArt
 {
     public const double Box = 120;
-    private const string Ink = "#2B1B3D";
+    private const string Ink = "#0B0D14";
+    /// <summary>Half the width of the cut.</summary>
+    private const double Gap = 6.5;
 
-    /// <summary>Female profiles get the girl. Male profiles get the boy. "Prefer not to say" gets the girl, the default.</summary>
+    /// <summary>Female profiles and "prefer not to say" get Nova. Male profiles get Volt.</summary>
     public static MascotGender GenderFor(Gender gender) => gender == Gender.Male ? MascotGender.Male : MascotGender.Female;
 
-    public static string Name(MascotGender g) => g == MascotGender.Male ? "Max" : "Mia";
-
-    private sealed record Palette(string Skin, string Hair, string Hoodie, string Headset, string Pad, string Blush);
-
-    private static Palette For(MascotGender g) => g == MascotGender.Male
-        ? new("#F6CFAE", "#1D4ED8", "#3B82F6", "#22D3EE", "#6366F1", "#F59E8B")
-        : new("#FFDAC6", "#EF5BA1", "#FF9EC8", "#19B8E8", "#8B5CF6", "#FF7BA5");
+    public static string Name(MascotGender g) => g == MascotGender.Male ? "Volt" : "Nova";
 
     private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-    private static string Ell(double cx, double cy, double rx, double ry) =>
-        $"M{N(cx - rx)} {N(cy)} a{N(rx)} {N(ry)} 0 1 0 {N(2 * rx)} 0 a{N(rx)} {N(ry)} 0 1 0 {N(-2 * rx)} 0 Z";
-    private static string Box_(double x, double y, double w, double h, double r) =>
-        $"M{N(x + r)} {N(y)} H{N(x + w - r)} A{N(r)} {N(r)} 0 0 1 {N(x + w)} {N(y + r)} V{N(y + h - r)} A{N(r)} {N(r)} 0 0 1 {N(x + w - r)} {N(y + h)} H{N(x + r)} A{N(r)} {N(r)} 0 0 1 {N(x)} {N(y + h - r)} V{N(y + r)} A{N(r)} {N(r)} 0 0 1 {N(x + r)} {N(y)} Z";
+
+    /// <summary>The heartbeat, from the left edge of the core to the right edge.</summary>
+    private static (double X, double Y)[] Beat(MascotMood mood, double left, double right) => mood switch
+    {
+        MascotMood.Cheering => [(left, 68), (32, 68), (52, 40), (70, 80), (86, 54), (right, 54)],
+        MascotMood.Worried => [(left, 64), (28, 64), (42, 48), (56, 76), (70, 48), (84, 76), (93, 64), (right, 64)],
+        MascotMood.Sleeping => [(left, 62), (right, 62)],
+        _ => [(left, 66), (36, 66), (53, 46), (69, 76), (84, 56), (right, 56)],
+    };
+
+    /// <summary>The same line moved up (negative) or down (positive), keeping an even width through the corners.</summary>
+    private static List<(double X, double Y)> Offset((double X, double Y)[] line, double by)
+    {
+        (double X, double Y) Normal(int i)
+        {
+            double dx = line[i + 1].X - line[i].X, dy = line[i + 1].Y - line[i].Y, len = Math.Sqrt(dx * dx + dy * dy);
+            return (-dy / len, dx / len);
+        }
+        var result = new List<(double, double)>();
+        for (var i = 0; i < line.Length; i++)
+        {
+            var a = Normal(Math.Max(0, i - 1));
+            var b = Normal(Math.Min(line.Length - 2, i));
+            var k = by / Math.Max(0.45, 1 + a.X * b.X + a.Y * b.Y);
+            // The two ends stay exactly on the edge of the core.
+            var x = i == 0 || i == line.Length - 1 ? line[i].X : line[i].X + (a.X + b.X) * k;
+            result.Add((x, line[i].Y + (a.Y + b.Y) * k));
+        }
+        return result;
+    }
+
+    /// <summary>The x of the diamond's right edge at a height: straight sides that meet in a point.</summary>
+    private static double DiamondRight(double y) => 118 - Math.Abs(y - 60);
 
     public static IReadOnlyList<MascotLayer> Layers(MascotGender gender, MascotMood mood)
     {
-        var p = For(gender);
-        var female = gender == MascotGender.Female;
-        var l = new List<MascotLayer>();
-        void Add(string d, string? fill, string? stroke = null, double w = 0, double op = 1) => l.Add(new(d, fill, stroke, w, op));
+        var male = gender == MascotGender.Male;
+        var beat = Beat(mood, male ? 9 : 6.0, male ? 111 : 114);
+        if (!male)
+        {
+            // The diamond's edge is slanted, so the cut ends where the edge is at that height.
+            beat[0].X = 120 - DiamondRight(beat[0].Y);
+            beat[^1].X = DiamondRight(beat[^1].Y);
+        }
+        var upper = Offset(beat, -Gap);
+        var lower = Offset(beat, Gap);
+        static string Along(IEnumerable<(double X, double Y)> p) => string.Join(" L", p.Select(q => N(q.X) + " " + N(q.Y)));
 
-        if (female)
+        // Each half runs along its side of the cut, then round the outline of the core.
+        string top, bottom;
+        if (male)
         {
-            Add(Ell(21, 78, 9, 17), p.Hair, Ink, 2.5);
-            Add(Ell(99, 78, 9, 17), p.Hair, Ink, 2.5);
+            top = "M" + Along(upper) + " L111 41 Q111 32 103 27.5 L68 7.5 Q60 3 52 7.5 L17 27.5 Q9 32 9 41 Z";
+            bottom = "M" + Along(lower) + " L111 79 Q111 88 103 92.5 L68 112.5 Q60 117 52 112.5 L17 92.5 Q9 88 9 79 Z";
         }
-        // hoodie and strings
-        Add("M32 114 C32 94 44 86 60 86 C76 86 88 94 88 114 Z", p.Hoodie, Ink, 3);
-        Add("M54 90 V100 M66 90 V100", null, "#FFFFFF", 2);
-        // head
-        Add(Ell(60, 54, 31, 28), p.Skin, Ink, 3);
-        // hair on top
-        Add(female
-            ? "M29 54 C27 22 93 22 91 54 C88 46 84 42 80 40 C76 46 70 46 66 40 C62 46 56 46 52 40 C48 46 42 46 38 40 C34 42 31 46 29 54 Z"
-            : "M29 54 C26 24 94 24 91 54 C90 44 86 40 82 38 L78 28 L70 37 L62 26 L54 37 L44 28 L40 38 C34 40 30 46 29 54 Z",
-            p.Hair, Ink, 3);
-        if (female)
+        else
         {
-            Add(Ell(24, 62, 3.5, 3.5), "#FFD166", Ink, 1.8);
-            Add(Ell(96, 62, 3.5, 3.5), "#FFD166", Ink, 1.8);
+            upper[0] = (120 - DiamondRight(upper[0].Y), upper[0].Y);
+            upper[^1] = (DiamondRight(upper[^1].Y), upper[^1].Y);
+            lower[0] = (120 - DiamondRight(lower[0].Y), lower[0].Y);
+            lower[^1] = (DiamondRight(lower[^1].Y), lower[^1].Y);
+            top = "M" + Along(upper) + " L71 13 Q60 2 49 13 Z";
+            bottom = "M" + Along(lower) + " L71 107 Q60 118 49 107 Z";
         }
-        // headset
-        Add("M26 52 C26 12 94 12 94 52", null, Ink, 10);
-        Add("M26 52 C26 12 94 12 94 52", null, p.Headset, 5);
-        Add(Box_(20, 45, 11, 21, 5.5), p.Headset, Ink, 2.5);
-        Add(Box_(89, 45, 11, 21, 5.5), p.Headset, Ink, 2.5);
-        Add("M25 64 Q28 80 45 74", null, Ink, 3);
-        Add(Ell(47, 74, 3.5, 3.5), p.Headset, Ink, 2);
-        // cheeks
-        Add(Ell(44, 62, 5, 3), p.Blush, null, 0, 0.55);
-        Add(Ell(76, 62, 5, 3), p.Blush, null, 0, 0.55);
-        // face by mood
-        string Dot(double x) => Ell(x, 52, 4, 4);
-        switch (mood)
+
+        var dim = mood == MascotMood.Sleeping ? 0.55 : 1;
+        var l = new List<MascotLayer>
         {
-            case MascotMood.Watching:
-                Add(Dot(48), Ink, Ink, 3); Add(Dot(72), Ink, Ink, 3);
-                Add(Ell(49.5, 50.5, 1.4, 1.4), "#FFFFFF"); Add(Ell(73.5, 50.5, 1.4, 1.4), "#FFFFFF");
-                Add("M54 64 q6 5 12 0", null, Ink, 2.5);
-                if (female) Add("M42 48 l-3 -3 M78 48 l3 -3", null, Ink, 2);
-                break;
-            case MascotMood.Cheering:
-                Add("M43 53 q5 -7 10 0", null, Ink, 3); Add("M67 53 q5 -7 10 0", null, Ink, 3);
-                Add("M52 63 q8 12 16 0 z", "#7A1F4B", Ink, 2.5);
-                Add("M16 22 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z", "#FFD166", Ink, 1.5);
-                break;
-            case MascotMood.Worried:
-                Add(Dot(48), Ink, Ink, 3); Add(Dot(72), Ink, Ink, 3);
-                Add(Ell(49.5, 50.5, 1.4, 1.4), "#FFFFFF"); Add(Ell(73.5, 50.5, 1.4, 1.4), "#FFFFFF");
-                Add("M41 47 L54 43 M79 47 L66 43", null, Ink, 3);
-                Add("M54 67 q6 -5 12 0", null, Ink, 2.5);
-                Add("M94 30 q6 9 0 13 q-6 -4 0 -13 z", "#7FD8FF", Ink, 1.5);
-                break;
-            default:
-                Add("M43 52 q5 5 10 0", null, Ink, 3); Add("M67 52 q5 5 10 0", null, Ink, 3);
-                Add("M57 66 h6", null, Ink, 2.5);
-                Add("M90 22 h8 l-8 9 h8", null, "#5C6BE8", 2.2);
-                Add("M100 12 h6 l-6 7 h6", null, "#5C6BE8", 2);
-                break;
+            new(top, male ? "#C8FF3D" : "#FF7BC8", Opacity: dim, Fill2: male ? "#97F58C" : "#E889DC"),
+            new(bottom, male ? "#72E8C8" : "#CB8CEF", Opacity: dim, Fill2: male ? "#4FD8FF" : "#9F8BFF"),
+        };
+        if (mood == MascotMood.Cheering)
+            l.Add(new("M100 3 L104 14 L115 18 L104 22 L100 33 L96 22 L85 18 L96 14 Z", "#FFFFFF", Ink, 3));
+        if (mood == MascotMood.Worried)
+        {
+            l.Add(new("M98 3 a17 17 0 1 0 0.01 0 Z", "#FF8A3D", Ink, 4));
+            l.Add(new("M98 11 V22", null, Ink, 5));
+            l.Add(new("M98 26 V31", null, Ink, 5));
         }
-        // controller and hands
-        Add(Box_(40, 92, 40, 19, 9.5), p.Pad, Ink, 2.5);
-        Add("M49 96 V105 M44.5 100.5 H53.5", null, "#FFFFFF", 2.5);
-        Add(Ell(68, 98, 1.9, 1.9), "#FFD166"); Add(Ell(73, 101.5, 1.9, 1.9), "#FF7BA5");
-        Add(Ell(41, 100, 5.5, 5.5), p.Skin, Ink, 2.5);
-        Add(Ell(79, 100, 5.5, 5.5), p.Skin, Ink, 2.5);
         return l;
     }
 
-    /// <summary>A standalone SVG, for docs and for checking the art outside the app.</summary>
+    /// <summary>A standalone SVG, used by the screens, the docs and for checking the art outside the app.</summary>
     public static string ToSvg(MascotGender gender, MascotMood mood, int size = 256)
     {
         var sb = new StringBuilder($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\" width=\"{size}\" height=\"{size}\">");
+        var n = 0;
         foreach (var layer in Layers(gender, mood))
         {
-            sb.Append($"<path d=\"{layer.Data}\" fill=\"{layer.Fill ?? "none"}\"");
-            if (layer.Stroke != null) sb.Append($" stroke=\"{layer.Stroke}\" stroke-width=\"{N(layer.Width)}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
+            var fill = layer.Fill ?? "none";
+            if (layer.Fill2 != null)
+            {
+                var id = "g" + n++;
+                sb.Append($"<defs><linearGradient id=\"{id}\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0.15\" stop-color=\"{layer.Fill}\"/><stop offset=\"0.9\" stop-color=\"{layer.Fill2}\"/></linearGradient></defs>");
+                fill = $"url(#{id})";
+            }
+            sb.Append($"<path d=\"{layer.Data}\" fill=\"{fill}\"");
+            if (layer.Stroke != null) sb.Append($" stroke=\"{layer.Stroke}\" stroke-width=\"{N(layer.Width)}\" stroke-linecap=\"butt\" stroke-linejoin=\"round\"");
             if (layer.Opacity < 1) sb.Append($" opacity=\"{N(layer.Opacity)}\"");
             sb.Append("/>");
         }

@@ -67,9 +67,17 @@ public sealed class Store : IDisposable, ICache
                 PRAGMA user_version=3;
                 """);
         }
+        if (version < 4)
+        {
+            Run("""
+                ALTER TABLE game ADD COLUMN added TEXT;
+                CREATE TABLE IF NOT EXISTS rest(at TEXT NOT NULL, done INTEGER NOT NULL);
+                PRAGMA user_version=4;
+                """);
+        }
     }
 
-    public static int SchemaVersion => 3;
+    public static int SchemaVersion => 4;
     public long UserVersion() => Query("PRAGMA user_version", r => r.GetInt64(0)).First();
 
     private SqliteCommand Command(string sql, object?[] args)
@@ -115,8 +123,8 @@ public sealed class Store : IDisposable, ICache
     public void SaveSettings(Settings s) =>
         Run("INSERT INTO setting(key,value) VALUES('settings',$p0) ON CONFLICT(key) DO UPDATE SET value=$p0", JsonSerializer.Serialize(s));
 
-    public List<Game> Games() => Query("SELECT id,name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta FROM game ORDER BY favorite DESC, name COLLATE NOCASE",
-        r => new Game { Id = r.GetInt64(0), Name = r.GetString(1), ExePath = r.GetString(2), Cover = Str(r, 3), Genre = Str(r, 4), Developer = Str(r, 5), Released = Str(r, 6), Description = Str(r, 7), Source = Str(r, 8), Favorite = r.GetInt64(9) != 0, ProcessName = Str(r, 10), Banner = Str(r, 11), Details = Meta(Str(r, 12)) });
+    public List<Game> Games() => Query("SELECT id,name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta,added FROM game ORDER BY favorite DESC, name COLLATE NOCASE",
+        r => new Game { Id = r.GetInt64(0), Name = r.GetString(1), ExePath = r.GetString(2), Cover = Str(r, 3), Genre = Str(r, 4), Developer = Str(r, 5), Released = Str(r, 6), Description = Str(r, 7), Source = Str(r, 8), Favorite = r.GetInt64(9) != 0, ProcessName = Str(r, 10), Banner = Str(r, 11), Details = Meta(Str(r, 12)), AddedUtc = r.IsDBNull(13) ? null : Time(r.GetString(13)) });
 
     private static GameDetails? Meta(string json)
     {
@@ -130,7 +138,11 @@ public sealed class Store : IDisposable, ICache
     public void Save(Game g)
     {
         object?[] v = [g.Name, g.ExePath, g.Cover, g.Genre, g.Developer, g.Released, g.Description, g.Source, g.Favorite ? 1 : 0, g.ProcessName, g.Banner, g.Details == null ? null : JsonSerializer.Serialize(g.Details)];
-        if (g.Id == 0) g.Id = Insert("INSERT INTO game(name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11)", v);
+        if (g.Id == 0)
+        {
+            g.AddedUtc ??= DateTime.UtcNow;
+            g.Id = Insert("INSERT INTO game(name,exe,cover,genre,developer,released,description,source,favorite,proc,banner,meta,added) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12)", [.. v, Stamp(g.AddedUtc.Value)]);
+        }
         else Run("UPDATE game SET name=$p0,exe=$p1,cover=$p2,genre=$p3,developer=$p4,released=$p5,description=$p6,source=$p7,favorite=$p8,proc=$p9,banner=$p10,meta=$p11 WHERE id=$p12", [.. v, g.Id]);
     }
 
@@ -211,9 +223,10 @@ public sealed class Store : IDisposable, ICache
     public List<Finding> Findings(bool openOnly = false) => Query("SELECT id,at,kind,title,detail,process,state FROM finding" + (openOnly ? " WHERE state=0" : "") + " ORDER BY at DESC LIMIT 100",
         r => new Finding(r.GetInt64(0), Time(r.GetString(1)), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt64(6) == 0));
 
-    /// <summary>Adds one open heat alert. Only used to fill a sample database for screenshots.</summary>
-    public void AddAlertForShots(long gameId, DateTime now) =>
-        Save(new Alert { GameId = gameId, Part = Part.Gpu, Level = Level.Warning, Limit = 83, Peak = 86, StartUtc = now.AddDays(-1), Seconds = 120, State = AlertState.Open, Seen = true });
+    /// <summary>A break reminder was shown (done false) or the player said they took it (done true).</summary>
+    public void AddRest(DateTime atUtc, bool done) => Run("INSERT INTO rest(at,done) VALUES($p0,$p1)", Stamp(atUtc), done ? 1 : 0);
+
+    public List<(DateTime AtUtc, bool Done)> Rests(DateTime sinceUtc) => Query("SELECT at,done FROM rest WHERE at >= $p0 ORDER BY at", r => (Time(r.GetString(0)), r.GetInt64(1) != 0), Stamp(sinceUtc));
 
     public void CloseFinding(long id) => Run("UPDATE finding SET state=1 WHERE id=$p0", id);
 
@@ -224,7 +237,7 @@ public sealed class Store : IDisposable, ICache
         Run("VACUUM INTO '" + file.Replace("'", "''") + "'");
     }
 
-    public void DeleteHistory() => Run("DELETE FROM alert; DELETE FROM marker; DELETE FROM sample; DELETE FROM session; DELETE FROM idle_sample; DELETE FROM finding;");
+    public void DeleteHistory() => Run("DELETE FROM alert; DELETE FROM marker; DELETE FROM sample; DELETE FROM session; DELETE FROM idle_sample; DELETE FROM finding; DELETE FROM rest;");
 
     public void Export(string file)
     {

@@ -165,21 +165,3 @@ public sealed record PlayStats(TimeSpan Total, int Sessions, TimeSpan Average, T
             list.Average(s => s.AvgFps), list.Max(s => s.MaxGpu), list.Max(s => s.MaxCpu));
     }
 }
-
-public static class Updates
-{
-    public static bool Due(DateTime? lastUtc, DateTime nowUtc) => lastUtc is not { } l || nowUtc - l >= TimeSpan.FromDays(30);
-
-    /// <summary>Reads {"version":"1.1.0","url":"https://..."} and returns the page only if it is newer.</summary>
-    public static (Version Version, string Url)? Parse(string json, Version current)
-    {
-        try
-        {
-            using var d = JsonDocument.Parse(json);
-            var url = d.RootElement.GetProperty("url").GetString() ?? "";
-            return Version.TryParse(d.RootElement.GetProperty("version").GetString(), out var v) && v > current && url.StartsWith("https://", StringComparison.Ordinal)
-                ? (v, url) : null;
-        }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
-    }
-}

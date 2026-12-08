@@ -2,7 +2,6 @@ namespace GamerBuddy.Core;
 
 public enum Gender { Male, Female, Unspecified }
 public enum AppTheme { System, Dark, Light }
-public enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
 public enum Level { Ok, Warning, Critical }
 public enum AlertState { Open, Solved, Ignored, Passed }
 public enum Part { Cpu, Gpu, Disk, Board, Memory }
@@ -29,32 +28,48 @@ public sealed class Profile
     public bool IsBirthday(DateOnly today) => Birthday is { } b && b.Month == today.Month && b.Day == today.Day;
 }
 
+/// <summary>The stats shown over a game: what, where and how they look.</summary>
 public sealed class OverlaySettings
 {
     public bool AutoShow { get; set; } = true;
-    public Corner Corner { get; set; } = Corner.TopLeft;
-    public double MarginX { get; set; } = 22;
-    public double MarginY { get; set; } = 18;
-    public double Padding { get; set; } = 6;
+    /// <summary>"full" (one line each), "slim" (one row) or "fps".</summary>
+    public string Layout { get; set; } = "full";
+    /// <summary>Where the box sits, from 0 (left or top) to 1 (right or bottom).</summary>
+    public double PosX { get; set; }
+    public double PosY { get; set; }
+    public List<string> Items { get; set; } = ["fps", "low", "gpu", "cpu", "ram", "time"];
     public string Font { get; set; } = "Bahnschrift";
-    public double FontSize { get; set; } = 18;
-    public bool Bold { get; set; } = true;
-    public double StretchX { get; set; } = 1;
-    public double StretchY { get; set; } = 1;
-    public double LineGap { get; set; } = 2;
-    public string TextColor { get; set; } = "#FFFFFF";
-    public string WarnColor { get; set; } = "#FFB020";
-    public string CriticalColor { get; set; } = "#FF4D6A";
-    public string BackColor { get; set; } = "#000000";
-    public double BackOpacity { get; set; }
-    public double Opacity { get; set; } = 1;
-    public string Sentence { get; set; } = "{title} {first} is playing {game} for {time}";
-    public bool ShowSentence { get; set; } = true;
-    public bool ShowGpu { get; set; } = true;
-    public bool ShowCpu { get; set; } = true;
-    public bool ShowMemory { get; set; } = true;
-    public bool ShowFan { get; set; } = true;
-    public bool ShowFps { get; set; } = true;
+    public string Color { get; set; } = "#FFFFFF";
+    public double Size { get; set; } = 16;
+    /// <summary>How dark the box behind the numbers is. 0 is fully transparent, which is the default.</summary>
+    public double Back { get; set; }
+    public bool RedWhenHot { get; set; } = true;
+
+    public static readonly string[] AllItems = ["fps", "low", "gpu", "cpu", "ram", "vram", "time"];
+    public static readonly string[] Fonts = ["Bahnschrift", "Segoe UI", "Consolas", "Impact"];
+    public static readonly string[] Colors = ["#FFFFFF", "#C8FF3D", "#4FD8FF", "#FFB547", "#FF7BC8", "#B7A3FF"];
+
+    /// <summary>The items to draw, in order, for the chosen layout.</summary>
+    public List<string> Visible() => Layout switch
+    {
+        "fps" => ["fps"],
+        "slim" => AllItems.Where(i => Items.Contains(i) && i is not ("low" or "vram")).ToList(),
+        _ => AllItems.Where(Items.Contains).ToList(),
+    };
+
+    /// <summary>Keeps values that come from a saved file or the screen inside what the app can draw.</summary>
+    public OverlaySettings Clean()
+    {
+        Layout = Layout is "slim" or "fps" ? Layout : "full";
+        PosX = Math.Clamp(PosX, 0, 1);
+        PosY = Math.Clamp(PosY, 0, 1);
+        Items = AllItems.Where((Items ?? []).Contains).ToList();
+        Font = Fonts.Contains(Font) ? Font : Fonts[0];
+        Color = Colors.Contains(Color) ? Color : Colors[0];
+        Size = Math.Clamp(Size, 11, 28);
+        Back = Math.Clamp(Back, 0, 0.9);
+        return this;
+    }
 }
 
 public sealed class Limit
@@ -98,6 +113,18 @@ public sealed class Settings
     public DateTime? QuietUntilUtc { get; set; }
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string RawgKeyProtected { get; set; } = "";
+    /// <summary>Look through the launchers when the Library opens, and add new games without asking.</summary>
+    public bool AutoAddGames { get; set; } = true;
+    /// <summary>Games the player removed or undid. They are never added again by themselves.</summary>
+    public List<string> DismissedGames { get; set; } = [];
+    /// <summary>No animations in the app while a game runs.</summary>
+    public bool EcoMode { get; set; } = true;
+    /// <summary>Play time the player aims for in a day, in minutes. 0 is off.</summary>
+    public int DailyBudgetMinutes { get; set; } = 120;
+    public string BudgetNudgedOn { get; set; } = "";
+    /// <summary>Health checklist steps the player ticked, with when.</summary>
+    public Dictionary<string, DateTime> DoneSteps { get; set; } = new();
+    public DateTime? AdviceSnoozedUntilUtc { get; set; }
 
     // A saved list replaces these; System.Text.Json does not append to a settable list.
     public static List<Reminder> Defaults() =>
@@ -126,6 +153,7 @@ public sealed class Game
     /// <summary>A banner the player picked. Empty means the game's own picture, or a generic one.</summary>
     public string Banner { get; set; } = "";
     public GameDetails? Details { get; set; }
+    public DateTime? AddedUtc { get; set; }
 }
 
 public sealed record GameEvent(long Id, DateTime AtUtc, string Title, string Kind, long? GameId);

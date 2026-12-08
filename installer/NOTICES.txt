@@ -1,0 +1,23 @@
+Gamer Buddy includes these open-source parts. Each stays under its own licence.
+
+.NET runtime and WPF            MIT            https://github.com/dotnet/runtime
+Microsoft.Data.Sqlite           MIT            https://github.com/dotnet/efcore
+SQLite                          Public domain  https://sqlite.org
+SQLitePCLRaw                    Apache 2.0     https://github.com/ericsink/SQLitePCL.raw
+LibreHardwareMonitorLib 0.9.6   MPL 2.0        https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+HidSharp                        Apache 2.0     https://www.zer7.com/software/hidsharp
+BlackSharp.Core                 MPL 2.0        https://github.com/Blacktempel/BlackSharp
+DiskInfoToolkit                 MPL 2.0        https://github.com/Blacktempel/DiskInfoToolkit
+RAMSPDToolkit                   MPL 2.0        https://github.com/Blacktempel/RAMSPDToolkit
+Mono.Posix.NETStandard          Microsoft      https://go.microsoft.com/fwlink/?linkid=869050
+Microsoft.Extensions            MIT            https://github.com/dotnet/runtime
+TraceEvent                      MIT            https://github.com/microsoft/perfview
+Microsoft Edge WebView2 SDK     Microsoft      https://www.nuget.org/packages/Microsoft.Web.WebView2
+
+Licence texts:
+MIT         https://opensource.org/license/mit
+Apache 2.0  https://www.apache.org/licenses/LICENSE-2.0
+MPL 2.0     https://www.mozilla.org/MPL/2.0/
+
+Not included: the PawnIO driver (by namazso). Setup downloads it from its maker if you choose it.
+Game pictures are downloaded from Steam's public store on your PC and are not shipped with the app.

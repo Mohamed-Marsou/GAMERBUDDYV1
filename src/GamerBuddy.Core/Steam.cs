@@ -39,7 +39,8 @@ public static partial class Steam
 
     /// <summary>The main exe of an install folder: the biggest one that is not a helper or installer.</summary>
     public static string? PickExe(IEnumerable<(string Path, long Size)> exes) =>
-        exes.Where(e => !NotTheGame.IsMatch(System.IO.Path.GetFileName(e.Path))).OrderByDescending(e => e.Size).Select(e => e.Path).FirstOrDefault();
+        exes.Where(e => !NotTheGame.IsMatch(System.IO.Path.GetFileName(e.Path)))
+            .OrderBy(e => Launchers.IsLauncherExe(e.Path) ? 1 : 0).ThenByDescending(e => e.Size).Select(e => e.Path).FirstOrDefault();
 
     /// <summary>Everything installed, found from the Steam folder. Safe to call when Steam is not there.</summary>
     public static List<(SteamGame Game, string Exe)> Scan(string steamRoot)

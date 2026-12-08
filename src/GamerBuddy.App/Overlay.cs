@@ -2,14 +2,43 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using GamerBuddy.Core;
+using Path = System.Windows.Shapes.Path;
 
 namespace GamerBuddy.App;
 
+/// <summary>The buddy mark, drawn with Windows shapes for the pop-ups and the icons.</summary>
+public static class MascotShape
+{
+    private static Color Hex(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+
+    public static Viewbox Create(MascotGender gender, MascotMood mood, double size)
+    {
+        var canvas = new Canvas { Width = MascotArt.Box, Height = MascotArt.Box };
+        foreach (var l in MascotArt.Layers(gender, mood))
+        {
+            var path = new Path { Data = Geometry.Parse(l.Data), Opacity = l.Opacity, StrokeLineJoin = PenLineJoin.Round };
+            if (l.Fill != null)
+                path.Fill = l.Fill2 == null ? new SolidColorBrush(Hex(l.Fill)) : new LinearGradientBrush(
+                    [new GradientStop(Hex(l.Fill), 0.15), new GradientStop(Hex(l.Fill2), 0.9)], new Point(0, 0), new Point(0, 1));
+            if (l.Stroke != null) { path.Stroke = new SolidColorBrush(Hex(l.Stroke)); path.StrokeThickness = l.Width; }
+            canvas.Children.Add(path);
+        }
+        var box = new Viewbox { Child = canvas, Width = size, Height = size };
+        System.Windows.Automation.AutomationProperties.SetName(box, $"Gamer Buddy, {mood.ToString().ToLowerInvariant()}");
+        return box;
+    }
+}
+
 public abstract class FloatingWindow : Window
 {
+    /// <summary>For automated checks: everything is drawn far to the left of the screen.</summary>
+    protected static readonly double Shift = Environment.GetEnvironmentVariable("GAMERBUDDY_DEV") == "1" && Environment.GetEnvironmentVariable("GAMERBUDDY_OFFSCREEN") == "1" ? -8000 : 0;
+
     protected FloatingWindow(bool clickThrough)
     {
         WindowStyle = WindowStyle.None;
@@ -25,65 +54,10 @@ public abstract class FloatingWindow : Window
     }
 }
 
-/// <summary>Draws the stats. Used in the game, in the draggable preview and in the editor.</summary>
-public static class OverlayContent
-{
-    public static readonly Sample Example = new()
-    {
-        GpuTemp = 62, GpuLoad = 97, GpuClock = 1905, GpuFan = 1650, CpuTemp = 58, CpuLoad = 44, CpuClock = 4450,
-        VramUsed = 6.2, VramTotal = 12, RamUsed = 9.8, RamTotal = 16, Fps = 144, FpsLow = 98,
-    };
-
-    public static void Draw(Border back, Settings settings, OverlaySettings o, string game, TimeSpan played, Sample s)
-    {
-        var lines = new StackPanel();
-        var normal = Theme.Brush(o.TextColor);
-
-        Brush Heat(double? value, Part part) =>
-            settings.Limits.TryGetValue(part, out var limit) ? SafeLimits.Check(value, limit) switch
-            {
-                Level.Critical => Theme.Brush(o.CriticalColor),
-                Level.Warning => Theme.Brush(o.WarnColor),
-                _ => normal,
-            } : normal;
-
-        void Line(string text, Brush? brush = null) => lines.Children.Add(new TextBlock
-        {
-            Text = text,
-            Foreground = brush ?? normal,
-            FontFamily = new FontFamily(o.Font),
-            FontSize = o.FontSize,
-            FontWeight = o.Bold ? FontWeights.Bold : FontWeights.Normal,
-            Margin = new Thickness(0, 0, 0, o.LineGap),
-            Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Color = Colors.Black, Opacity = 1 },
-        });
-
-        if (o.ShowSentence) Line(Text.Sentence(o.Sentence, settings.Profile, game, played));
-        if (o.ShowGpu) Line($"GPU   {Text.Number(s.GpuTemp, " °C")}   {Text.Number(s.GpuLoad, " %")}   {Text.Number(s.GpuClock, " MHz")}", Heat(s.GpuTemp, Part.Gpu));
-        if (o.ShowFan) Line($"FAN   {Text.Number(s.GpuFan, " RPM")}");
-        if (o.ShowCpu) Line($"CPU   {Text.Number(s.CpuTemp, " °C")}   {Text.Number(s.CpuLoad, " %")}   {Text.Number(s.CpuClock, " MHz")}", Heat(s.CpuTemp, Part.Cpu));
-        if (o.ShowMemory)
-        {
-            Line($"VRAM  {Text.Number(s.VramUsed, "", "0.0")} / {Text.Number(s.VramTotal, " GB")}");
-            Line($"RAM   {Text.Number(s.RamUsed, "", "0.0")} / {Text.Number(s.RamTotal, " GB")}", Heat(s.RamPercent, Part.Memory));
-        }
-        if (o.ShowFps) Line($"FPS   {Text.Number(s.Fps)}   1% low {Text.Number(s.FpsLow)}");
-
-        back.Child = lines;
-        back.CornerRadius = new CornerRadius(8);
-        back.Padding = new Thickness(o.Padding);
-        var color = Theme.Color(o.BackColor);
-        color.A = (byte)(Math.Clamp(o.BackOpacity, 0, 1) * 255);
-        back.Background = new SolidColorBrush(color);
-        back.Opacity = Math.Clamp(o.Opacity, 0.2, 1);
-        back.LayoutTransform = new ScaleTransform(o.StretchX, o.StretchY);
-    }
-}
-
 /// <summary>The in-game stats. Clicks pass through to the game.</summary>
 public sealed class OverlayWindow : FloatingWindow
 {
-    private readonly Border _back = new();
+    private readonly Border _back = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12) };
     private OverlaySettings _look = new();
 
     public OverlayWindow() : base(clickThrough: true)
@@ -92,105 +66,127 @@ public sealed class OverlayWindow : FloatingWindow
         SizeChanged += (_, _) => Place();
     }
 
-    public void Render(Settings settings, OverlaySettings look, string game, TimeSpan played, Sample s)
+    public void Render(Settings settings, OverlaySettings look, TimeSpan played, Sample s)
     {
         _look = look;
-        OverlayContent.Draw(_back, settings, look, game, played, s);
-        Place();
-    }
+        var text = (Color)ColorConverter.ConvertFromString(look.Color);
+        var normal = new SolidColorBrush(text);
+        var label = new SolidColorBrush(text) { Opacity = 0.75 };
+        var red = new SolidColorBrush(Color.FromRgb(0xFF, 0x65, 0x77));
 
-    private void Place() => (Left, Top) = Placement.ToPoint(_look.Corner, _look.MarginX, _look.MarginY, ActualWidth, ActualHeight,
-        SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
-}
+        Brush Heat(double? value, Part part) =>
+            look.RedWhenHot && settings.Limits.TryGetValue(part, out var limit) && SafeLimits.Check(value, limit) != Level.Ok ? red : normal;
 
-/// <summary>The same stats on the desktop, which can be dragged to where they should sit.</summary>
-public sealed class PreviewWindow : Window
-{
-    private readonly Border _back = new();
-    private OverlaySettings _look = new();
-    private bool _dragging;
-
-    public event Action? Moved;
-
-    public PreviewWindow()
-    {
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        // Almost invisible, but enough for the mouse to catch the whole box.
-        Background = Theme.Brush("#02000000");
-        Topmost = true;
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        ResizeMode = ResizeMode.NoResize;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        Cursor = System.Windows.Input.Cursors.SizeAll;
-        ToolTip = "Drag me to where the stats should sit";
-        Content = new Border { BorderBrush = Theme.Brush("#35E6FF"), BorderThickness = new Thickness(1), Child = _back };
-        SizeChanged += (_, _) => Place();
-        MouseLeftButtonDown += (_, _) =>
+        TextBlock Block(string value, Brush brush) => new()
         {
-            _dragging = true;
-            DragMove(); // returns when the button is released
-            _dragging = false;
-            var (corner, x, y) = Placement.From(Left, Top, ActualWidth, ActualHeight, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
-            (_look.Corner, _look.MarginX, _look.MarginY) = (corner, x, y);
-            Moved?.Invoke();
+            Text = value, Foreground = brush, FontFamily = new FontFamily(look.Font), FontSize = look.Size, FontWeight = FontWeights.Bold,
+            Effect = new DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Color = Colors.Black, Opacity = 1 },
         };
-    }
 
-    public void Render(Settings settings, OverlaySettings look, string game)
-    {
-        _look = look;
-        OverlayContent.Draw(_back, settings, look, game, new TimeSpan(1, 24, 9), OverlayContent.Example);
+        var slim = look.Layout == "slim";
+        var panel = new StackPanel { Orientation = slim ? Orientation.Horizontal : Orientation.Vertical };
+        foreach (var item in look.Visible())
+        {
+            var (name, value, brush) = item switch
+            {
+                "fps" => ("FPS", Text.Number(s.Fps), (Brush)normal),
+                "low" => ("1% low", Text.Number(s.FpsLow), normal),
+                "gpu" => ("GPU", $"{Text.Number(s.GpuTemp, "°")}  {Text.Number(s.GpuLoad, "%")}", Heat(s.GpuTemp, Part.Gpu)),
+                "cpu" => ("CPU", $"{Text.Number(s.CpuTemp, "°")}  {Text.Number(s.CpuLoad, "%")}", Heat(s.CpuTemp, Part.Cpu)),
+                "ram" => ("RAM", Text.Number(s.RamUsed, " GB", "0.0"), Heat(s.RamPercent, Part.Memory)),
+                "vram" => ("VRAM", Text.Number(s.VramUsed, " GB", "0.0"), normal),
+                _ => ("Time", Text.Clock(played), normal),
+            };
+            var row = new DockPanel { Margin = new Thickness(0, 0, slim ? 16 : 0, 0) };
+            var key = Block(name, label);
+            key.Margin = new Thickness(0, 0, slim ? 6 : 14, 0);
+            var v = Block(value, brush);
+            v.HorizontalAlignment = HorizontalAlignment.Right;
+            DockPanel.SetDock(key, Dock.Left);
+            row.Children.Add(key);
+            row.Children.Add(v);
+            panel.Children.Add(row);
+        }
+        _back.Child = panel;
+        _back.Background = new SolidColorBrush(Color.FromArgb((byte)(Math.Clamp(look.Back, 0, 0.9) * 255), 6, 8, 14));
         Place();
     }
 
     private void Place()
     {
-        if (_dragging) return;
-        (Left, Top) = Placement.ToPoint(_look.Corner, _look.MarginX, _look.MarginY, ActualWidth, ActualHeight,
-            SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+        var (left, top) = Placement.ToPoint(_look.PosX, _look.PosY, ActualWidth, ActualHeight, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+        (Left, Top) = (left + Shift, top);
     }
 }
 
-/// <summary>A pop-up over the game. It never takes focus. The buddy shows the mood.</summary>
+/// <summary>A pop-up over the game, in the same look as the app's own. It never takes focus.</summary>
 public sealed class ToastWindow : FloatingWindow
 {
     private static readonly List<ToastWindow> Shown = [];
+    private readonly Action _accept;
 
-    public ToastWindow(string title, string message, string colorKey, MascotMood mood, IReadOnlyList<(string Text, Action Click, bool Primary)> actions, int seconds = 0) : base(clickThrough: false)
+    public ToastWindow(App app, string title, string message, MascotMood mood, IReadOnlyList<(string Text, Action Click)> actions, int seconds) : base(clickThrough: false)
     {
-        var res = Application.Current.Resources;
-        var accent = (Brush)res[colorKey];
-        var head = new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.Bold, FontFamily = Ui.Display, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)res["Text"] };
-        var text = new TextBlock { Text = message, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Foreground = (Brush)res["Soft"] };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
-        foreach (var (label, click, primary) in actions)
+        var dark = app.DarkTheme;
+        SolidColorBrush B(string d, string l) => new((Color)ColorConverter.ConvertFromString(dark ? d : l));
+        var solid = B("#11141E", "#FFFFFF");
+        var raise = B("#191D2A", "#F0F2F8");
+        var line = B("#2EFFFFFF", "#3D0E1220");
+        var ink = B("#F3F5FB", "#0E1220");
+        var soft = B("#9CA5BD", "#4B546D");
+        var volt = new SolidColorBrush(Color.FromRgb(0xC8, 0xFF, 0x3D));
+        var voltText = new SolidColorBrush(Color.FromRgb(0x0F, 0x14, 0x00));
+        var display = new FontFamily("Bahnschrift, Segoe UI");
+
+        var head = new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, FontFamily = display, TextWrapping = TextWrapping.Wrap, Foreground = ink };
+        var text = new TextBlock { Text = message, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Foreground = soft };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        for (var i = 0; i < actions.Count; i++)
         {
-            var b = Ui.Button(label, () => { click(); Close(); }, primary);
-            b.Focusable = false;
-            b.Margin = new Thickness(buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0);
+            var (label, click) = actions[i];
+            var b = new Button
+            {
+                Content = label, Focusable = false, Background = i == 0 ? volt : raise, Foreground = i == 0 ? voltText : ink, BorderBrush = i == 0 ? volt : line,
+                FontFamily = display, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0, 0, 8, 0),
+            };
+            b.SetResourceReference(StyleProperty, "ToastButton");
+            b.Click += (_, _) => { click(); Close(); };
             buttons.Children.Add(b);
         }
-        var hint = new TextBlock { Text = "Ctrl + Shift + O", FontSize = 12, Foreground = (Brush)res["Soft"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 12, 0, 0) };
         var body = new StackPanel { Children = { head, text, buttons } };
-        var grid = new Grid();
+        var grid = new Grid { Margin = new Thickness(16, 16, 16, 18) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var mascot = Ui.Mascot(mood, 64);
-        mascot.VerticalAlignment = VerticalAlignment.Top;
-        mascot.Margin = new Thickness(0, 0, 16, 0);
+        var mark = MascotShape.Create(App.MascotGender, mood, 52);
+        mark.VerticalAlignment = VerticalAlignment.Top;
+        mark.Margin = new Thickness(0, 0, 14, 0);
         Grid.SetColumn(body, 1);
-        grid.Children.Add(mascot);
+        grid.Children.Add(mark);
         grid.Children.Add(body);
+        var layers = new Grid { Children = { grid } };
+        var life = new Rectangle { Height = 3, Fill = volt, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18, 0, 18, 0), RenderTransformOrigin = new Point(0, 0.5) };
+        if (seconds > 0) layers.Children.Add(life);
         Content = new Border
         {
-            Width = 420, Padding = new Thickness(20), CornerRadius = new CornerRadius(16),
-            Background = (Brush)res["Card"], BorderBrush = accent, BorderThickness = new Thickness(2), Child = grid,
-            Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Opacity = 0.45, Color = Colors.Black },
+            Width = 390, Margin = new Thickness(18), CornerRadius = new CornerRadius(18), Background = solid, BorderBrush = line, BorderThickness = new Thickness(1), Child = layers,
+            Effect = new DropShadowEffect { BlurRadius = 30, ShadowDepth = 10, Opacity = 0.5, Color = Colors.Black },
         };
-        Ok = Close;
-        Loaded += (_, _) => { Arrange(); Appear(); };
+        // The newest pop-up's first button, for the dismiss shortcut.
+        _accept = Close;
+        Loaded += (_, _) =>
+        {
+            Arrange();
+            if (app.CanAnimate)
+            {
+                BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)));
+                if (seconds > 0)
+                {
+                    var drain = new ScaleTransform(1, 1);
+                    life.RenderTransform = drain;
+                    drain.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, TimeSpan.FromSeconds(seconds)));
+                }
+            }
+        };
         Closed += (_, _) => { Shown.Remove(this); Arrange(); };
         if (seconds > 0)
         {
@@ -201,26 +197,17 @@ public sealed class ToastWindow : FloatingWindow
         Shown.Add(this);
     }
 
-    private void Appear()
-    {
-        if (!Theme.CanAnimate) return;
-        var time = TimeSpan.FromMilliseconds(280);
-        BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, time));
-    }
-
-    private Action Ok { get; }
-
     private static void Arrange()
     {
-        double top = 24;
-        foreach (var w in Shown.Where(w => w.IsLoaded).TakeLast(3))
+        double bottom = SystemParameters.WorkArea.Bottom - 6;
+        foreach (var w in Shown.Where(w => w.IsLoaded).Reverse().Take(3))
         {
-            w.Left = SystemParameters.PrimaryScreenWidth - w.ActualWidth - 24;
-            w.Top = top;
-            top += w.ActualHeight + 12;
+            bottom -= w.ActualHeight - 24;
+            w.Left = SystemParameters.WorkArea.Right - w.ActualWidth - 6 + Shift;
+            w.Top = bottom - 18;
         }
     }
 
-    public static void AcceptNewest() => Shown.LastOrDefault()?.Ok();
+    public static void AcceptNewest() => Shown.LastOrDefault()?._accept();
     public static void CloseAll() { foreach (var w in Shown.ToList()) w.Close(); }
 }

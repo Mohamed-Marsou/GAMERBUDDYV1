@@ -5,12 +5,12 @@ using GamerBuddy.Core;
 
 namespace GamerBuddy.App;
 
-/// <summary>Draws the buddy to pictures and icons: for the tray, the app icon files and the docs.</summary>
+/// <summary>Draws the mark to pictures and icons: for the tray, the app icon files and the docs.</summary>
 public static class MascotIcons
 {
     public static BitmapSource Bitmap(MascotGender gender, MascotMood mood, int px)
     {
-        var view = new MascotView { Gender = gender, Mood = mood, Size = px, Animate = false };
+        var view = MascotShape.Create(gender, mood, px);
         view.Measure(new Size(px, px));
         view.Arrange(new Rect(0, 0, px, px));
         view.UpdateLayout();
@@ -51,7 +51,7 @@ public static class MascotIcons
     public static System.Drawing.Icon TrayIcon(MascotGender gender, MascotMood mood) =>
         new(new MemoryStream(Ico(gender, mood, 32)), 32, 32);
 
-    /// <summary>Writes every picture of the buddy and the icon files. Used to prepare the app icon and for checking the art.</summary>
+    /// <summary>Writes every picture of the mark and the icon files. app.ico is the male (Volt) mark.</summary>
     public static int Export(string folder)
     {
         Directory.CreateDirectory(folder);
@@ -59,12 +59,12 @@ public static class MascotIcons
             foreach (var m in Enum.GetValues<MascotMood>())
             {
                 var name = $"{MascotArt.Name(g).ToLowerInvariant()}-{g.ToString().ToLowerInvariant()}-{m.ToString().ToLowerInvariant()}";
-                File.WriteAllBytes(Path.Combine(folder, name + ".png"), Png(Bitmap(g, m, 256)));
+                File.WriteAllBytes(Path.Combine(folder, name + ".png"), Png(Bitmap(g, m, 512)));
                 File.WriteAllText(Path.Combine(folder, name + ".svg"), MascotArt.ToSvg(g, m));
             }
         int[] sizes = [16, 24, 32, 48, 64, 128, 256];
-        File.WriteAllBytes(Path.Combine(folder, "app.ico"), Ico(MascotGender.Female, MascotMood.Watching, sizes));
-        File.WriteAllBytes(Path.Combine(folder, "app-male.ico"), Ico(MascotGender.Male, MascotMood.Watching, sizes));
+        File.WriteAllBytes(Path.Combine(folder, "app.ico"), Ico(MascotGender.Male, MascotMood.Watching, sizes));
+        File.WriteAllBytes(Path.Combine(folder, "app-female.ico"), Ico(MascotGender.Female, MascotMood.Watching, sizes));
         return 0;
     }
 }

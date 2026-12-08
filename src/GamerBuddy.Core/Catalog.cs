@@ -68,7 +68,9 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         return null;
     }
 
-    private GameInfo? Saved(string key) => cache?.Get(key) is { } json ? JsonSerializer.Deserialize<GameInfo>(json) : null;
+    // Answers saved by an older version have no store id and no picture addresses, so they are asked for again.
+    private GameInfo? Saved(string key) => cache?.Get(key) is { } json && JsonSerializer.Deserialize<GameInfo>(json) is { } info
+        && (info.Source != "Steam" || info.Details?.SteamAppId.Length > 0) ? info : null;
 
     private GameInfo Keep(string key, GameInfo info)
     {
@@ -157,6 +159,49 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         return new GameInfo(Clean(S(d, "name")), string.Join(", ", genres.Take(3)), string.Join(", ", devs), date, details.Short, S(d, "header_image"), "Steam", details);
     }
 
+    private const string AssetBase = "https://shared.akamai.steamstatic.com/store_item_assets/";
+
+    /// <summary>
+    /// Asks Steam's public store service (no key) where the sharpest pictures of a game are: the 3840 px wide hero,
+    /// the 1200 px box art and full size screenshots. Newer games keep them in folders the fixed addresses miss.
+    /// </summary>
+    public async Task UpgradeArtAsync(GameDetails d, CancellationToken ct = default)
+    {
+        if (!long.TryParse(d.SteamAppId, out var id)) return;
+        var input = JsonSerializer.Serialize(new { ids = new[] { new { appid = id } }, context = new { language = "english", country_code = "US" }, data_request = new { include_assets = true, include_screenshots = true } });
+        try
+        {
+            using var doc = await Get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=" + Uri.EscapeDataString(input), ct);
+            if (doc != null) ParseAssets(doc.RootElement, d);
+        }
+        catch (Exception e) when (Expected(e, ct)) { }
+    }
+
+    /// <summary>Reads the store service answer into the picture addresses. Public so it can be tested.</summary>
+    public static void ParseAssets(JsonElement root, GameDetails d)
+    {
+        if (!root.TryGetProperty("response", out var response) || !response.TryGetProperty("store_items", out var items) || items.ValueKind != JsonValueKind.Array) return;
+        var item = items.EnumerateArray().FirstOrDefault();
+        if (item.ValueKind != JsonValueKind.Object) return;
+        if (item.TryGetProperty("assets", out var a))
+        {
+            var format = S(a, "asset_url_format");
+            string Url(params string[] keys)
+            {
+                foreach (var k in keys)
+                    if (S(a, k) is { Length: > 0 } file && format.Contains("${FILENAME}")) return AssetBase + format.Replace("${FILENAME}", file);
+                return "";
+            }
+            if (Url("library_hero_2x", "library_hero") is { Length: > 0 } hero) d.HeroUrl = hero;
+            if (Url("library_capsule_2x", "library_capsule") is { Length: > 0 } poster) d.PosterUrl = poster;
+        }
+        if (item.TryGetProperty("screenshots", out var shots) && shots.TryGetProperty("all_ages_screenshots", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            var urls = list.EnumerateArray().Select(x => S(x, "filename")).Where(f => f.Length > 0 && !f.Contains("..")).Select(f => AssetBase + f).Take(4).ToList();
+            if (urls.Count > 0) d.ScreenUrls = urls;
+        }
+    }
+
     /// <summary>Saves the hero, box art, logo and a few screenshots to the folder and writes their paths into the details.</summary>
     public async Task SaveImagesAsync(GameDetails d, string folder, CancellationToken ct = default)
     {
@@ -164,10 +209,11 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         d.Poster = d.PosterUrl.Length > 0 ? await DownloadCoverAsync(d.PosterUrl, folder, ct) : "";
         d.Logo = d.LogoUrl.Length > 0 ? await DownloadCoverAsync(d.LogoUrl, folder, ct) : "";
         d.Shots = [];
-        foreach (var url in d.ScreenUrls.Take(6))
+        foreach (var url in d.ScreenUrls.Take(3))
             if (await DownloadCoverAsync(url, folder, ct) is { Length: > 0 } path) d.Shots.Add(path);
         // Older games have no wide hero picture: the first screenshot makes a good banner.
         if (d.Hero.Length == 0 && d.Shots.Count > 0) d.Hero = d.Shots[0];
+        d.ArtVersion = GameDetails.CurrentArt;
     }
 
     private async Task<GameInfo?> Rawg(string name, CancellationToken ct)
@@ -180,7 +226,7 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
         return new GameInfo(S(hit, "name"), genre, "", S(hit, "released"), "", S(hit, "background_image"), "RAWG");
     }
 
-    /// <summary>Saves a cover. Only https, only images, only up to 5 MB.</summary>
+    /// <summary>Saves a cover. Only https, only images, only up to 8 MB.</summary>
     public async Task<string> DownloadCoverAsync(string url, string folder, CancellationToken ct = default)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return "";
@@ -190,9 +236,9 @@ public sealed class Catalog(HttpClient http, string rawgKey = "", ICache? cache 
             using var r = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
             var type = r.Content.Headers.ContentType?.MediaType;
             if (!r.IsSuccessStatusCode || type is not ("image/jpeg" or "image/png")) return "";
-            if (r.Content.Headers.ContentLength is > 5_000_000) return "";
+            if (r.Content.Headers.ContentLength is > 8_000_000) return "";
             var bytes = await r.Content.ReadAsByteArrayAsync(ct);
-            if (bytes.Length > 5_000_000) return "";
+            if (bytes.Length > 8_000_000) return "";
             var path = Path.Combine(folder, Guid.NewGuid().ToString("N") + (type == "image/png" ? ".png" : ".jpg"));
             await File.WriteAllBytesAsync(path, bytes, ct);
             cache?.Put("cover:" + url, path);

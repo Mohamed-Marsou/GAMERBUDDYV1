@@ -2,12 +2,7 @@ bin/
 obj/
 publish/
 artifacts/
-design-source/html/
+final/
 *.db*
-gamer-buddy-source-code/
 *.user
 .vs/
-final/
-drafted design v1.2/live/assets/art/
-drafted design v1.2/live/screenshots/
-drafted design v1.2/live screens/assets/art/
